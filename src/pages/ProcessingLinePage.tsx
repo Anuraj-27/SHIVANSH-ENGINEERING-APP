@@ -27,7 +27,7 @@ export const ProcessingLinePage: React.FC = () => {
           </div>
 
           <div className="text-xs font-sans text-ink font-semibold uppercase tracking-[0.1em]">
-            12 CONTINUOUS SHEET &amp; COIL SYSTEMS
+            {PROCESSING_LINES.length} CONTINUOUS SHEET &amp; COIL SYSTEMS
           </div>
         </div>
 
@@ -38,7 +38,7 @@ export const ProcessingLinePage: React.FC = () => {
           </h2>
         </div>
 
-        {/* 12 Processing Lines Grid */}
+        {/* Processing Lines Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
           {PROCESSING_LINES.map((line) => {
             const publishedPhoto = getPublishedProcessingLineImage(publishedMedia, line.slug);

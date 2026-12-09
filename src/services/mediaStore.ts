@@ -1,9 +1,9 @@
 export interface GalleryPhoto {
   id: string;
   title: string;
-  category: 'processing-line' | 'equipment' | 'installation';
-  location: string;
-  speed: string;
+  category?: 'processing-line' | 'equipment' | 'installation';
+  location?: string;
+  speed?: string;
   imageUrl: string;
   uploadedAt: string;
 }

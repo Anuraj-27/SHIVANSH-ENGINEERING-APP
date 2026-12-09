@@ -77,9 +77,7 @@ export const AdminPage: React.FC = () => {
 
   // Gallery Upload Form State
   const [newGalleryTitle, setNewGalleryTitle] = useState('');
-  const [newGalleryCategory, setNewGalleryCategory] = useState<'processing-line' | 'equipment' | 'installation'>('processing-line');
-  const [newGalleryLocation, setNewGalleryLocation] = useState('Pune Works Unit II');
-  const [newGallerySpeed, setNewGallerySpeed] = useState('Custom Specification');
+  const [newGalleryCategory, setNewGalleryCategory] = useState<'' | 'processing-line' | 'equipment' | 'installation'>('');
   const [newGalleryPreview, setNewGalleryPreview] = useState<string | null>(null);
   const galleryFileInputRef = useRef<HTMLInputElement>(null);
 
@@ -246,17 +244,16 @@ export const AdminPage: React.FC = () => {
 
   const handleAddGalleryItem = (e: React.FormEvent) => {
     e.preventDefault();
-    if (!newGalleryPreview || !newGalleryTitle) {
-      alert('Please select an image and enter a title');
+    const trimmedTitle = newGalleryTitle.trim();
+    if (!newGalleryPreview || !trimmedTitle) {
+      alert('Please select a photo and enter an image name');
       return;
     }
 
     const newItem: GalleryPhoto = {
       id: `gal-${Date.now()}`,
-      title: newGalleryTitle,
-      category: newGalleryCategory,
-      location: newGalleryLocation || 'Pune Works Unit II',
-      speed: newGallerySpeed || 'Standard OEM Rating',
+      title: trimmedTitle,
+      ...(newGalleryCategory ? { category: newGalleryCategory } : {}),
       imageUrl: newGalleryPreview,
       uploadedAt: new Date().toISOString().split('T')[0],
     };
@@ -267,6 +264,7 @@ export const AdminPage: React.FC = () => {
 
     // Reset Form
     setNewGalleryTitle('');
+    setNewGalleryCategory('');
     setNewGalleryPreview(null);
     if (galleryFileInputRef.current) galleryFileInputRef.current.value = '';
     showNotification(`Added "${newItem.title}" to Gallery!`);
@@ -532,7 +530,7 @@ export const AdminPage: React.FC = () => {
             }`}
           >
             <Layers className={`w-4 h-4 ${activeTab === 'processing-lines' ? 'text-ivory' : 'text-sage'}`} />
-            <span>Processing Lines (12 Lines)</span>
+            <span>Processing Lines ({PROCESSING_LINES.length} Lines)</span>
           </button>
 
           <button
@@ -872,65 +870,42 @@ export const AdminPage: React.FC = () => {
                 <div className="lg:col-span-7 space-y-4">
                   <div>
                     <label className="block text-xs font-semibold text-ink uppercase tracking-[0.1em] mb-1.5">
-                      Photo Title / Machine Name *
+                      Image Name *
                     </label>
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Continuous 2100mm Slitting Line Assembly"
+                      placeholder="e.g. COIL CAR"
                       value={newGalleryTitle}
                       onChange={(e) => setNewGalleryTitle(e.target.value)}
                       className="w-full px-4 py-2.5 rounded-xl border border-border-strong bg-ivory text-ink text-sm focus:ring-2 focus:ring-ink/25 focus:border-ink focus:outline-none"
                     />
                   </div>
 
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                    <div>
-                      <label className="block text-xs font-semibold text-ink uppercase tracking-[0.1em] mb-1.5">
-                        Category
-                      </label>
-                      <select
-                        value={newGalleryCategory}
-                        onChange={(e) => setNewGalleryCategory(e.target.value as 'processing-line' | 'equipment' | 'installation')}
-                        className="w-full px-4 py-2.5 rounded-xl border border-border-strong text-ink text-sm focus:ring-2 focus:ring-ink/25 focus:border-ink focus:outline-none bg-ivory"
-                      >
-                        <option value="processing-line">Processing Line</option>
-                        <option value="equipment">Equipments</option>
-                        <option value="installation">Installation</option>
-                      </select>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-semibold text-ink uppercase tracking-[0.1em] mb-1.5">
-                        Location / Factory
-                      </label>
-                      <input
-                        type="text"
-                        placeholder="e.g. Sanaswadi Plant, Pune"
-                        value={newGalleryLocation}
-                        onChange={(e) => setNewGalleryLocation(e.target.value)}
-                        className="w-full px-4 py-2.5 rounded-xl border border-border-strong bg-ivory text-ink text-sm focus:ring-2 focus:ring-ink/25 focus:border-ink focus:outline-none"
-                      />
-                    </div>
-                  </div>
-
                   <div>
                     <label className="block text-xs font-semibold text-ink uppercase tracking-[0.1em] mb-1.5">
-                      Speed / Technical Specification
+                      Category (optional)
                     </label>
-                    <input
-                      type="text"
-                      placeholder="e.g. 300 m/min · 0.2mm to 8.0mm"
-                      value={newGallerySpeed}
-                      onChange={(e) => setNewGallerySpeed(e.target.value)}
-                      className="w-full px-4 py-2.5 rounded-xl border border-border-strong bg-ivory text-ink text-sm focus:ring-2 focus:ring-ink/25 focus:border-ink focus:outline-none"
-                    />
+                    <select
+                      value={newGalleryCategory}
+                      onChange={(e) =>
+                        setNewGalleryCategory(
+                          e.target.value as '' | 'processing-line' | 'equipment' | 'installation'
+                        )
+                      }
+                      className="w-full px-4 py-2.5 rounded-xl border border-border-strong text-ink text-sm focus:ring-2 focus:ring-ink/25 focus:border-ink focus:outline-none bg-ivory"
+                    >
+                      <option value="">None (All gallery only)</option>
+                      <option value="processing-line">Processing Line</option>
+                      <option value="equipment">Equipments</option>
+                      <option value="installation">Installation</option>
+                    </select>
                   </div>
 
                   <div className="pt-2">
                     <button
                       type="submit"
-                      disabled={isProcessing || !newGalleryPreview}
+                      disabled={isProcessing || !newGalleryPreview || !newGalleryTitle.trim()}
                       className="w-full py-3.5 px-6 rounded-xl bg-ink hover:bg-ink-hover disabled:opacity-50 text-ivory font-semibold text-sm shadow-soft-diffused transition-colors duration-150 flex items-center justify-center gap-2"
                     >
                       <Plus className="w-4 h-4" />
@@ -953,35 +928,26 @@ export const AdminPage: React.FC = () => {
                     className="rounded-2xl border border-border overflow-hidden bg-canvas/60 flex flex-col justify-between"
                   >
                     <div>
-                      <div className="aspect-[4/3] bg-canvas overflow-hidden relative">
+                      <div className="aspect-[4/3] bg-canvas overflow-hidden">
                         <img
                           src={photo.imageUrl}
                           alt={photo.title}
                           className="w-full h-full object-cover"
                         />
-                        <div className="absolute top-2 left-2 bg-ink text-ivory text-[10px] font-sans font-medium px-2 py-0.5 rounded-md uppercase tracking-[0.08em]">
-                          {photo.category}
-                        </div>
                       </div>
 
-                      <div className="p-4">
-                        <h3 className="text-sm font-semibold text-ink line-clamp-2">
+                      <div className="px-4 py-3">
+                        <h3 className="text-sm font-semibold text-ink leading-snug break-words">
                           {photo.title}
                         </h3>
-                        <div className="text-xs text-ink/80 mt-1 flex items-center justify-between tabular-nums">
-                          <span>{photo.location}</span>
-                          <span className="font-medium text-ink">{photo.speed}</span>
-                        </div>
                       </div>
                     </div>
 
-                    <div className="p-3 bg-ivory border-t border-border flex items-center justify-between">
-                      <span className="text-[11px] font-sans tabular-nums text-ink/75">
-                        {photo.uploadedAt}
-                      </span>
+                    <div className="px-4 py-2.5 bg-ivory border-t border-border flex items-center justify-end">
                       <button
+                        type="button"
                         onClick={() => handleDeleteGalleryItem(photo.id)}
-                        className="text-xs text-ink font-semibold px-2 py-1.5 rounded-lg border border-terracotta/60 hover:bg-terracotta/15 transition-colors duration-150 flex items-center gap-1"
+                        className="text-xs text-ink font-semibold px-2.5 py-1.5 rounded-lg border border-terracotta/60 hover:bg-terracotta/15 transition-colors duration-150 flex items-center gap-1"
                       >
                         <Trash2 className="w-3.5 h-3.5 text-terracotta" />
                         <span>Remove</span>
@@ -994,15 +960,15 @@ export const AdminPage: React.FC = () => {
           </div>
         )}
 
-        {/* TAB 2: PROCESSING LINES PHOTOS (12 LINES) */}
+        {/* TAB 2: PROCESSING LINES PHOTOS */}
         {activeTab === 'processing-lines' && (
           <div className="bg-ivory rounded-2xl border border-border p-6 sm:p-8 shadow-soft-diffused">
             <div className="border-b border-border pb-4 mb-6">
               <h2 className="font-display font-normal text-2xl text-ink">
-                Update Processing Line Photos (12 Lines)
+                Update Processing Line Photos ({PROCESSING_LINES.length} Lines)
               </h2>
               <p className="text-xs text-ink/80 mt-0.5">
-                Select any of the 12 processing lines below to view its current live image and upload a new machine photo.
+                Select any of the {PROCESSING_LINES.length} processing lines below to view its current live image and upload a new machine photo.
               </p>
             </div>
 

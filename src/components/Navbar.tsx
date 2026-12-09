@@ -1,62 +1,110 @@
 import React, { useState, useRef, useEffect } from 'react';
-import { ChevronDown, Menu, X, ArrowRight, Layers, Cog } from 'lucide-react';
+import { ChevronDown, Menu, X, Layers, Cog } from 'lucide-react';
 import { useRouter, Link, RoutePath } from '../router/Router';
-import { PROCESSING_LINES } from '../data/processingLinesData';
+
+interface ProductMenuItem {
+  label: string;
+  href: RoutePath;
+  icon: 'layers' | 'cog';
+}
+
+const PRODUCT_MENU_ITEMS: ProductMenuItem[] = [
+  { label: 'Processing Line', href: '/products/processing-line', icon: 'layers' },
+  { label: 'Equipments', href: '/products/equipments', icon: 'cog' },
+];
 
 export const Navbar: React.FC = () => {
   const { currentPath, navigate } = useRouter();
   const [productsOpen, setProductsOpen] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [mobileProcessingOpen, setMobileProcessingOpen] = useState(false);
+  const [mobileProductsOpen, setMobileProductsOpen] = useState(false);
   const dropdownRef = useRef<HTMLDivElement>(null);
+  const productsButtonRef = useRef<HTMLButtonElement>(null);
 
-  // Close dropdown on outside click
+  // Close desktop dropdown on outside click or Escape
   useEffect(() => {
+    if (!productsOpen) return;
+
     const handleClickOutside = (event: MouseEvent) => {
       if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
         setProductsOpen(false);
       }
     };
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
 
-  const isProductsActive = currentPath.startsWith('/products');
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setProductsOpen(false);
+        productsButtonRef.current?.focus();
+      }
+    };
+
+    document.addEventListener('mousedown', handleClickOutside);
+    document.addEventListener('keydown', handleKeyDown);
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+      document.removeEventListener('keydown', handleKeyDown);
+    };
+  }, [productsOpen]);
+
+  // Close menus whenever route changes (including browser back/forward)
+  useEffect(() => {
+    setProductsOpen(false);
+    setMobileProductsOpen(false);
+    setMobileMenuOpen(false);
+  }, [currentPath]);
+
+  const isProcessingLineActive =
+    currentPath === '/products/processing-line' ||
+    currentPath.startsWith('/products/processing-line/') ||
+    currentPath === '/processing-line' ||
+    currentPath.startsWith('/processing-line/');
+  const isEquipmentsActive =
+    currentPath === '/products/equipments' || currentPath === '/equipments';
+  const isProductsActive = isProcessingLineActive || isEquipmentsActive;
+
+  const isProductItemActive = (href: RoutePath) =>
+    href === '/products/processing-line' ? isProcessingLineActive : isEquipmentsActive;
+
+  const closeAllMenus = () => {
+    setProductsOpen(false);
+    setMobileProductsOpen(false);
+    setMobileMenuOpen(false);
+  };
 
   const handleNav = (path: RoutePath) => {
     navigate(path);
-    setProductsOpen(false);
-    setMobileMenuOpen(false);
+    closeAllMenus();
   };
 
   return (
     <header className="sticky top-0 z-50 bg-ivory border-b border-border font-sans">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex items-center justify-between h-20">
+        <div className="flex items-center justify-between gap-2 h-20">
           
           {/* Top Left: Company Logo & Name */}
           <Link
             href="/"
-            aria-label="Shivansh Engineering Home"
-            className="flex items-center gap-1.5 sm:gap-2 group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg shrink-0"
+            onClick={closeAllMenus}
+            className="flex items-center gap-2 sm:gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg shrink"
           >
             <img
               src="/assets/aistudio/image_2ce8df1a.png"
-              alt="SE Logo"
-              className="h-10 sm:h-12 w-auto object-contain mix-blend-multiply"
+              alt=""
+              aria-hidden="true"
+              className="h-8 sm:h-10 lg:h-11 w-auto object-contain mix-blend-multiply shrink-0"
             />
-            <img
-              src="/assets/aistudio/image_c20114d0.png"
-              alt="Shivansh Engineering"
-              className="h-10 sm:h-12 w-auto object-contain mix-blend-multiply"
-            />
+            <span className="font-display font-normal text-[#B21E25] text-[20px] sm:text-[24px] lg:text-[28px] leading-tight tracking-normal md:whitespace-nowrap">
+              <span className="whitespace-nowrap">Shivansh</span>{' '}
+              <span className="whitespace-nowrap">Engineering</span>
+            </span>
           </Link>
 
           {/* Right / Center Alignment (Navigation Menu) */}
-          <nav className="hidden md:flex items-center gap-8">
+          <nav className="hidden md:flex items-center gap-6 lg:gap-8 shrink-0" aria-label="Main navigation">
             {/* About us */}
             <Link
               href="/about"
+              onClick={closeAllMenus}
               className={`text-sm font-medium transition-colors duration-150 py-1 relative ${
                 currentPath === '/about'
                   ? 'text-ink font-semibold border-b-2 border-sage'
@@ -66,19 +114,19 @@ export const Navbar: React.FC = () => {
               About us
             </Link>
 
-            {/* Products Dropdown */}
+            {/* Compact Two-Link Products Menu */}
             <div className="relative" ref={dropdownRef}>
               <button
+                ref={productsButtonRef}
                 type="button"
-                onClick={() => setProductsOpen(!productsOpen)}
-                onMouseEnter={() => setProductsOpen(true)}
+                onClick={() => setProductsOpen((prev) => !prev)}
                 className={`flex items-center gap-1.5 text-sm font-medium transition-colors duration-150 py-1 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded ${
                   isProductsActive
                     ? 'text-ink font-semibold border-b-2 border-sage'
                     : 'text-ink/85 hover:text-ink border-b-2 border-transparent hover:border-sage'
                 }`}
                 aria-expanded={productsOpen}
-                aria-haspopup="true"
+                aria-controls="desktop-products-menu"
               >
                 <span>Products</span>
                 <ChevronDown
@@ -88,84 +136,36 @@ export const Navbar: React.FC = () => {
                 />
               </button>
 
-              {/* Products Dropdown on warm ivory surface */}
               {productsOpen && (
                 <div
-                  onMouseLeave={() => setProductsOpen(false)}
-                  className="absolute top-full left-0 mt-2 w-84 sm:w-96 bg-ivory rounded-2xl shadow-card-elevated border border-border-strong p-3 z-50 text-ink"
+                  id="desktop-products-menu"
+                  className="absolute top-full left-0 mt-2 w-56 bg-ivory rounded-xl shadow-card-elevated border border-border-strong p-1.5 z-50 text-ink"
                 >
-                  {/* Top Navigation Row: Processing Line Heading & Direct Equipments Button */}
-                  <div className="flex items-center justify-between gap-2 p-1.5 bg-canvas rounded-xl border border-border mb-3">
-                    <div className="flex items-center gap-1.5 px-2 py-1 text-xs font-semibold text-ink">
-                      <Layers className="w-3.5 h-3.5 text-sage" />
-                      <span>Processing Lines</span>
-                    </div>
-
-                    {/* Direct link for Equipments */}
-                    <button
-                      type="button"
-                      onClick={() => handleNav('/products/equipments')}
-                      className="py-1.5 px-3 rounded-lg text-xs font-semibold bg-ink text-ivory hover:bg-ink-hover transition-colors duration-150 flex items-center gap-1.5"
-                    >
-                      <Cog className="w-3.5 h-3.5 text-ivory" />
-                      <span>Equipments Page</span>
-                      <ArrowRight className="w-3 h-3 text-ivory" />
-                    </button>
-                  </div>
-
-                  {/* Header */}
-                  <div className="flex items-center justify-between px-2.5 pb-2 border-b border-border mb-1.5">
-                    <span className="text-[11px] font-sans font-semibold uppercase tracking-[0.1em] text-ink">
-                      Select Line System (12)
-                    </span>
-                    <button
-                      onClick={() => handleNav('/products/processing-line')}
-                      className="text-[11px] font-semibold text-ink hover:underline decoration-sage underline-offset-2 flex items-center gap-1 transition-colors duration-150"
-                    >
-                      <span>Overview</span>
-                      <ArrowRight className="w-3 h-3 text-sage" />
-                    </button>
-                  </div>
-
-                  {/* 12 Processing Line items */}
-                  <div className="max-h-[60vh] overflow-y-auto pr-1 space-y-1">
-                    {PROCESSING_LINES.map((line) => {
-                      const isActive = currentPath === `/products/processing-line/${line.slug}`;
+                  <ul className="space-y-1">
+                    {PRODUCT_MENU_ITEMS.map((item) => {
+                      const active = isProductItemActive(item.href);
                       return (
-                        <button
-                          key={line.id}
-                          onClick={() => handleNav(`/products/processing-line/${line.slug}`)}
-                          className={`w-full text-left px-3 py-2 rounded-xl text-xs sm:text-sm font-medium transition-colors duration-150 flex items-center justify-between group ${
-                            isActive
-                              ? 'bg-canvas text-ink font-semibold border border-border'
-                              : 'text-ink hover:bg-canvas border border-transparent'
-                          }`}
-                        >
-                          <span>{line.name}</span>
-                          <span className="text-sage opacity-0 group-hover:opacity-100 transition-opacity duration-150 text-xs font-semibold">
-                            →
-                          </span>
-                        </button>
+                        <li key={item.href}>
+                          <Link
+                            href={item.href}
+                            onClick={closeAllMenus}
+                            className={`w-full px-3 py-2.5 rounded-lg text-sm transition-colors duration-150 flex items-center gap-2.5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                              active
+                                ? 'bg-canvas text-ink font-semibold border border-border'
+                                : 'text-ink font-medium hover:bg-canvas border border-transparent'
+                            }`}
+                          >
+                            {item.icon === 'layers' ? (
+                              <Layers className="w-4 h-4 text-sage shrink-0" />
+                            ) : (
+                              <Cog className="w-4 h-4 text-sage shrink-0" />
+                            )}
+                            <span>{item.label}</span>
+                          </Link>
+                        </li>
                       );
                     })}
-                  </div>
-
-                  {/* Bottom Quick Links */}
-                  <div className="pt-2.5 mt-2 border-t border-border grid grid-cols-2 gap-2">
-                    <button
-                      onClick={() => handleNav('/products/processing-line')}
-                      className="py-2 px-2 text-[11px] font-semibold text-center text-ink bg-canvas hover:bg-border/40 border border-border rounded-xl transition-colors duration-150 truncate"
-                    >
-                      All 12 Lines
-                    </button>
-                    <button
-                      onClick={() => handleNav('/products/equipments')}
-                      className="py-2 px-2 text-[11px] font-semibold text-center text-ink bg-canvas hover:bg-border/40 border border-border rounded-xl transition-colors duration-150 truncate flex items-center justify-center gap-1"
-                    >
-                      <span>All 29 Equipments</span>
-                      <ArrowRight className="w-3 h-3 text-sage" />
-                    </button>
-                  </div>
+                  </ul>
                 </div>
               )}
             </div>
@@ -173,6 +173,7 @@ export const Navbar: React.FC = () => {
             {/* Services */}
             <Link
               href="/services"
+              onClick={closeAllMenus}
               className={`text-sm font-medium transition-colors duration-150 py-1 relative ${
                 currentPath === '/services'
                   ? 'text-ink font-semibold border-b-2 border-sage'
@@ -185,6 +186,7 @@ export const Navbar: React.FC = () => {
             {/* Gallery */}
             <Link
               href="/gallery"
+              onClick={closeAllMenus}
               className={`text-sm font-medium transition-colors duration-150 py-1 relative ${
                 currentPath === '/gallery'
                   ? 'text-ink font-semibold border-b-2 border-sage'
@@ -196,6 +198,7 @@ export const Navbar: React.FC = () => {
 
             {/* Contact us (Primary solid #29434F button with #FFFCF6 ivory text) */}
             <button
+              type="button"
               onClick={() => handleNav('/contact')}
               className="px-5 py-2.5 text-xs font-semibold text-ivory bg-ink hover:bg-ink-hover rounded-xl transition-colors duration-150 shadow-soft-diffused font-sans"
             >
@@ -206,9 +209,17 @@ export const Navbar: React.FC = () => {
           {/* Mobile hamburger button */}
           <div className="md:hidden flex items-center gap-2">
             <button
-              onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 text-ink hover:bg-canvas rounded-lg transition-colors duration-150"
+              type="button"
+              onClick={() => {
+                setMobileMenuOpen((prev) => {
+                  const next = !prev;
+                  if (!next) setMobileProductsOpen(false);
+                  return next;
+                });
+              }}
+              className="p-2 text-ink hover:bg-canvas rounded-lg transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
               aria-label="Toggle menu"
+              aria-expanded={mobileMenuOpen}
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}
             </button>
@@ -218,118 +229,110 @@ export const Navbar: React.FC = () => {
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
-        <div className="md:hidden bg-ivory border-b border-border px-4 pt-3 pb-6 space-y-2 shadow-card-elevated max-h-[85vh] overflow-y-auto">
-          <button
-            onClick={() => handleNav('/about')}
-            className={`w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
+        <nav
+          aria-label="Mobile navigation"
+          className="md:hidden bg-ivory border-b border-border px-4 pt-3 pb-6 space-y-2 shadow-card-elevated max-h-[85vh] overflow-y-auto"
+        >
+          <Link
+            href="/about"
+            onClick={closeAllMenus}
+            className={`block w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
               currentPath === '/about' ? 'text-ink font-semibold underline decoration-sage underline-offset-4' : 'text-ink'
             }`}
           >
             About us
-          </button>
+          </Link>
 
-          {/* Mobile Products Accordion */}
-          <div className="py-2 border-b border-border">
-            <div className="flex items-center justify-between text-xs font-sans font-semibold uppercase tracking-[0.1em] text-ink mb-2">
+          {/* Expandable Mobile Products Section */}
+          <div className="border-b border-border">
+            <button
+              type="button"
+              onClick={() => setMobileProductsOpen((prev) => !prev)}
+              aria-expanded={mobileProductsOpen}
+              aria-controls="mobile-products-menu"
+              className={`w-full flex items-center justify-between py-2.5 text-base transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded ${
+                isProductsActive
+                  ? 'text-ink font-semibold underline decoration-sage underline-offset-4'
+                  : 'text-ink font-medium'
+              }`}
+            >
               <span>Products</span>
-            </div>
-
-            {/* Processing Line Mobile Toggle */}
-            <div className="space-y-1">
-              <button
-                onClick={() => setMobileProcessingOpen(!mobileProcessingOpen)}
-                className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-sm bg-canvas border border-border font-semibold text-ink transition-colors duration-150"
-              >
-                <span className="flex items-center gap-2">
-                  <Layers className="w-4 h-4 text-sage" />
-                  <span>Processing Line</span>
-                </span>
-                <ChevronDown
-                  className={`w-4 h-4 text-sage transition-transform duration-150 ${
-                    mobileProcessingOpen ? 'rotate-180' : ''
-                  }`}
-                />
-              </button>
-
-              {/* All 12 processing lines under mobile accordion */}
-              {mobileProcessingOpen && (
-                <div className="pl-4 pr-1 py-1.5 space-y-1 bg-canvas/60 rounded-lg border border-border">
-                  <button
-                    onClick={() => handleNav('/products/processing-line')}
-                    className="w-full text-left px-3 py-1.5 rounded text-xs font-semibold text-ink border-b border-border mb-1"
-                  >
-                    View All Processing Lines →
-                  </button>
-                  {PROCESSING_LINES.map((line) => (
-                    <button
-                      key={line.id}
-                      onClick={() => handleNav(`/products/processing-line/${line.slug}`)}
-                      className={`w-full text-left px-3 py-1.5 rounded text-xs transition-colors duration-150 ${
-                        currentPath === `/products/processing-line/${line.slug}`
-                          ? 'bg-ivory text-ink font-semibold border border-border'
-                          : 'text-ink hover:bg-ivory'
-                      }`}
-                    >
-                      {line.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              {/* Direct link for Equipments */}
-              <button
-                onClick={() => handleNav('/products/equipments')}
-                className={`w-full text-left px-3 py-2 rounded-lg text-sm flex items-center justify-between transition-colors duration-150 ${
-                  currentPath === '/products/equipments'
-                    ? 'bg-canvas font-semibold text-ink border border-border'
-                    : 'text-ink hover:bg-canvas'
+              <ChevronDown
+                className={`w-4 h-4 text-sage transition-transform duration-150 ${
+                  mobileProductsOpen ? 'rotate-180' : ''
                 }`}
-              >
-                <span className="flex items-center gap-2">
-                  <Cog className="w-4 h-4 text-sage" />
-                  <span>Equipments</span>
-                </span>
-                <span className="text-xs font-sans font-medium tabular-nums text-ink">29 Units</span>
-              </button>
-            </div>
+              />
+            </button>
+
+            {mobileProductsOpen && (
+              <ul id="mobile-products-menu" className="pb-3 pl-2 space-y-1">
+                {PRODUCT_MENU_ITEMS.map((item) => {
+                  const active = isProductItemActive(item.href);
+                  return (
+                    <li key={item.href}>
+                      <Link
+                        href={item.href}
+                        onClick={closeAllMenus}
+                        className={`w-full px-3 py-2 rounded-lg text-sm flex items-center gap-2 transition-colors duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                          active
+                            ? 'bg-canvas font-semibold text-ink border border-border'
+                            : 'text-ink font-medium hover:bg-canvas border border-transparent'
+                        }`}
+                      >
+                        {item.icon === 'layers' ? (
+                          <Layers className="w-4 h-4 text-sage shrink-0" />
+                        ) : (
+                          <Cog className="w-4 h-4 text-sage shrink-0" />
+                        )}
+                        <span>{item.label}</span>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
           </div>
 
-          <button
-            onClick={() => handleNav('/services')}
-            className={`w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
+          <Link
+            href="/services"
+            onClick={closeAllMenus}
+            className={`block w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
               currentPath === '/services' ? 'text-ink font-semibold underline decoration-sage underline-offset-4' : 'text-ink'
             }`}
           >
             Services
-          </button>
+          </Link>
 
-          <button
-            onClick={() => handleNav('/gallery')}
-            className={`w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
+          <Link
+            href="/gallery"
+            onClick={closeAllMenus}
+            className={`block w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
               currentPath === '/gallery' ? 'text-ink font-semibold underline decoration-sage underline-offset-4' : 'text-ink'
             }`}
           >
             Gallery
-          </button>
+          </Link>
 
-          <button
-            onClick={() => handleNav('/contact')}
-            className={`w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
+          <Link
+            href="/contact"
+            onClick={closeAllMenus}
+            className={`block w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
               currentPath === '/contact' ? 'text-ink font-semibold underline decoration-sage underline-offset-4' : 'text-ink'
             }`}
           >
             Contact us
-          </button>
+          </Link>
 
           <div className="pt-3">
             <button
+              type="button"
               onClick={() => handleNav('/contact')}
               className="w-full py-3 text-center text-sm font-semibold text-ivory bg-ink hover:bg-ink-hover rounded-xl transition-colors duration-150 shadow-soft-diffused"
             >
               Request Quote
             </button>
           </div>
-        </div>
+        </nav>
       )}
     </header>
   );

@@ -65,11 +65,14 @@ export function AdminMediaPublisher({ onSessionExpired }: { onSessionExpired: ()
               </select>
             </label>
           )}
-          <label>Title<input name="title" required maxLength={160} className={inputClass} /></label>
-          <label>Alternative text<input name="altText" maxLength={240} className={inputClass} /></label>
+          <label>{section === 'gallery' ? 'Image Name' : 'Title'}<input name="title" required maxLength={160} className={inputClass} /></label>
+          {section !== 'gallery' && (
+            <label>Alternative text<input name="altText" maxLength={240} className={inputClass} /></label>
+          )}
           {section === 'gallery' && (
-            <label>Category
-              <select name="category" className={inputClass}>
+            <label>Category (optional)
+              <select name="category" defaultValue="" className={inputClass}>
+                <option value="">None (All gallery only)</option>
                 <option value="processing-line">Processing line</option>
                 <option value="equipment">Equipment</option>
                 <option value="installation">Installation</option>

@@ -118,15 +118,13 @@ async function publishMedia(request: Request, env: AdminEnvironment) {
   const title = field('title');
   const altText = field('altText');
   const category = field('category');
-  const location = field('location');
-  const speed = field('speed');
   const isProduct = section === 'processing_line' || section === 'equipment';
+  const validCategories = ['processing-line', 'equipment', 'installation'];
   if (!['gallery', 'homepage_hero', 'processing_line', 'equipment'].includes(section)
     || !title || title.length > 160 || altText.length > 240
     || (isProduct && (!slot || slot.length > 160 || !/^[a-z0-9-]+$/.test(slot)))
-    || location.length > 160 || speed.length > 160
-    || (section === 'gallery' && !['processing-line', 'equipment', 'installation'].includes(category))) {
-    return reply(400, { ok: false, error: 'Check the image title and destination.' });
+    || (section === 'gallery' && category !== '' && !validCategories.includes(category))) {
+    return reply(400, { ok: false, error: 'Check the image name and destination.' });
   }
   const file = form.get('image');
   if (!(file instanceof File) || file.size <= 0 || file.size > MAX_IMAGE_BYTES || !extensions.has(file.type)
@@ -150,7 +148,7 @@ async function publishMedia(request: Request, env: AdminEnvironment) {
       body: JSON.stringify({
         id, section, slot: isProduct ? slot : null, storage_path: path, title,
         alt_text: altText || title, is_published: true,
-        metadata: section === 'gallery' ? { category, location, speed } : {},
+        metadata: section === 'gallery' && category ? { category } : {},
         display_order: isProduct || section === 'homepage_hero' ? -2147483648 : 0,
       }),
     });

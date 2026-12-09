@@ -100,9 +100,7 @@ export function getPublishedGalleryPhotos(items: PublishedMediaItem[]): Publishe
       id: item.id,
       title: item.title,
       altText: item.altText || item.title,
-      category: item.category || 'processing-line',
-      location: item.location || 'Shivansh Engineering Works',
-      speed: item.speed || 'Published OEM Media',
+      category: item.category,
       imageUrl: item.imageUrl,
       uploadedAt: item.uploadedAt || '',
     }));
