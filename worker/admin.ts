@@ -199,6 +199,7 @@ async function removeGalleryMedia(request: Request, env: AdminEnvironment) {
         method: 'PATCH',
         headers: {
           apikey: secret,
+          Accept: 'application/json',
           'Content-Type': 'application/json',
           Prefer: 'return=representation',
         },
@@ -206,6 +207,16 @@ async function removeGalleryMedia(request: Request, env: AdminEnvironment) {
       });
 
       if (!updateRes.ok) {
+        const errBody = (await updateRes.json().catch(() => null)) as { code?: unknown } | null;
+        const code = typeof errBody?.code === 'string' ? errBody.code : '';
+        console.error('Supabase gallery unpublish failed', { status: updateRes.status, code });
+        if (updateRes.status === 403 || code === '42501') {
+          return reply(503, {
+            ok: false,
+            error:
+              'Gallery delete permission is not enabled in Supabase yet. Run migration 20261209010000_gallery_delete_support.sql in your Supabase SQL Editor and retry.',
+          });
+        }
         return reply(502, { ok: false, error: 'Could not remove this photo from the Gallery.' });
       }
 
@@ -226,13 +237,24 @@ async function removeGalleryMedia(request: Request, env: AdminEnvironment) {
       method: 'POST',
       headers: {
         apikey: secret,
+        Accept: 'application/json',
         'Content-Type': 'application/json',
-        Prefer: 'resolution=merge-duplicates,return=representation',
+        Prefer: 'resolution=ignore-duplicates,return=minimal',
       },
       body: JSON.stringify({ bundled_id: id }),
     });
 
     if (!hideRes.ok) {
+      const errBody = (await hideRes.json().catch(() => null)) as { code?: unknown } | null;
+      const code = typeof errBody?.code === 'string' ? errBody.code : '';
+      console.error('Supabase bundled gallery hide failed', { status: hideRes.status, code });
+      if (hideRes.status === 404 || hideRes.status === 403 || code === '42P01' || code === 'PGRST205' || code === '42501') {
+        return reply(503, {
+          ok: false,
+          error:
+            'Gallery delete setup is not applied in Supabase yet. Run migration 20261209010000_gallery_delete_support.sql in your Supabase SQL Editor and retry.',
+        });
+      }
       return reply(502, { ok: false, error: 'Could not hide this bundled photo from the Gallery.' });
     }
 

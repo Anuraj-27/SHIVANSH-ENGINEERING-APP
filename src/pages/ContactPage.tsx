@@ -262,17 +262,17 @@ export const ContactPage: React.FC = () => {
           </div>
         </div>
 
-        {/* Top Section: 2x2 Grid of Cards (Our Location, Unit II Location, Phone & Email, Visiting Card) */}
+        {/* Top Section: 2x2 Grid of Cards (Assembly Facility, Machining Facility, Phone & Email, Visiting Card) */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-12">
           
-          {/* Card 1: Our Location */}
+          {/* Card 1: Assembly Facility */}
           <div className="bg-ivory rounded-2xl border border-border p-8 shadow-soft-diffused flex items-start gap-5 hover:border-sage hover:shadow-card-elevated transition-[border-color,box-shadow] duration-200 group">
             <div className="w-12 h-12 rounded-xl bg-canvas border border-border text-sage flex items-center justify-center shrink-0">
               <MapPin className="w-6 h-6 text-sage" />
             </div>
             <div>
               <h2 className="font-display font-normal text-xl sm:text-2xl text-ink mb-2">
-                Our Location
+                Assembly Facility
               </h2>
               <div className="text-sm sm:text-base text-ink leading-relaxed space-y-0.5 font-sans">
                 <div>Unit II, Gat No 882/1/3A,</div>
@@ -283,14 +283,14 @@ export const ContactPage: React.FC = () => {
             </div>
           </div>
 
-          {/* Card 2: Unit II Location */}
+          {/* Card 2: Machining Facility */}
           <div className="bg-ivory rounded-2xl border border-border p-8 shadow-soft-diffused flex items-start gap-5 hover:border-sage hover:shadow-card-elevated transition-[border-color,box-shadow] duration-200 group">
             <div className="w-12 h-12 rounded-xl bg-canvas border border-border text-sage flex items-center justify-center shrink-0">
               <MapPin className="w-6 h-6 text-sage" />
             </div>
             <div>
               <h2 className="font-display font-normal text-xl sm:text-2xl text-ink mb-2">
-                Unit II Location
+                Machining Facility
               </h2>
               <p className="text-sm sm:text-base text-ink leading-relaxed font-sans">
                 B.U Bhandari Industrial Estate, Plot No-84, Sansawadi, tal-Shirur,Dist-Pune-411208.
