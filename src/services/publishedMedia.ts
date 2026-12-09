@@ -6,7 +6,8 @@ export type PublishedMediaSection =
   | 'homepage_hero'
   | 'gallery'
   | 'processing_line'
-  | 'equipment';
+  | 'equipment'
+  | 'facilities';
 
 export interface PublishedMediaItem {
   id: string;
@@ -27,6 +28,7 @@ interface MediaApiResponse {
   items?: PublishedMediaItem[];
 }
 
+const PUBLISHED_MEDIA_EVENT = 'shivansh-published-media-updated';
 let cachedItems: PublishedMediaItem[] | null = null;
 let inFlightRequest: Promise<PublishedMediaItem[]> | null = null;
 
@@ -38,30 +40,39 @@ export function normalizeMediaSlot(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function fetchPublishedMedia(): Promise<PublishedMediaItem[]> {
-  if (cachedItems !== null) {
+export async function fetchPublishedMedia(forceRefresh = false): Promise<PublishedMediaItem[]> {
+  if (!forceRefresh && cachedItems !== null) {
     return cachedItems;
   }
 
-  if (!inFlightRequest) {
+  if (forceRefresh || !inFlightRequest) {
     inFlightRequest = fetch('/api/media', {
       method: 'GET',
       headers: { Accept: 'application/json' },
+      ...(forceRefresh ? { cache: 'no-store' as const } : {}),
     })
       .then(async (res) => {
-        if (!res.ok) return [];
+        if (!res.ok) return cachedItems ?? [];
         const data = (await res.json().catch(() => null)) as MediaApiResponse | null;
-        if (!data?.ok || !Array.isArray(data.items)) return [];
+        if (!data?.ok || !Array.isArray(data.items)) return cachedItems ?? [];
         cachedItems = data.items;
         return data.items;
       })
-      .catch(() => [])
+      .catch(() => cachedItems ?? [])
       .finally(() => {
         inFlightRequest = null;
       });
   }
 
   return inFlightRequest;
+}
+
+export function prependPublishedMediaItem(item: PublishedMediaItem): void {
+  const existing = cachedItems ?? [];
+  cachedItems = [item, ...existing.filter((entry) => entry.id !== item.id)];
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PUBLISHED_MEDIA_EVENT));
+  }
 }
 
 export function usePublishedMedia(): { items: PublishedMediaItem[]; loaded: boolean } {
@@ -75,8 +86,17 @@ export function usePublishedMedia(): { items: PublishedMediaItem[]; loaded: bool
       setItems(result);
       setLoaded(true);
     });
+
+    const handleUpdated = () => {
+      if (!active) return;
+      setItems(cachedItems ?? []);
+      setLoaded(true);
+    };
+
+    window.addEventListener(PUBLISHED_MEDIA_EVENT, handleUpdated);
     return () => {
       active = false;
+      window.removeEventListener(PUBLISHED_MEDIA_EVENT, handleUpdated);
     };
   }, []);
 
@@ -130,6 +150,21 @@ export function getPublishedEquipmentImage(
     items.find(
       (item) =>
         item.section === 'equipment' &&
+        item.slot !== null &&
+        normalizeMediaSlot(item.slot) === target
+    ) || null
+  );
+}
+
+export function getPublishedFacilityImage(
+  items: PublishedMediaItem[],
+  machineId: string
+): PublishedMediaItem | null {
+  const target = normalizeMediaSlot(machineId);
+  return (
+    items.find(
+      (item) =>
+        item.section === 'facilities' &&
         item.slot !== null &&
         normalizeMediaSlot(item.slot) === target
     ) || null

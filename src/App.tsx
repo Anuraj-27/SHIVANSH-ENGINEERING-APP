@@ -13,6 +13,7 @@ import { ProcessingLinePage } from './pages/ProcessingLinePage';
 import { ProcessingLineDetailPage } from './pages/ProcessingLineDetailPage';
 import { EquipmentsPage } from './pages/EquipmentsPage';
 import { ServicesPage } from './pages/ServicesPage';
+import { FacilitiesPage } from './pages/FacilitiesPage';
 import { GalleryPage } from './pages/GalleryPage';
 import { ContactPage } from './pages/ContactPage';
 import { AdminPage } from './pages/AdminPage';
@@ -53,6 +54,8 @@ const PageContent: React.FC = () => {
         return <EquipmentsPage />;
       case '/services':
         return <ServicesPage />;
+      case '/facilities':
+        return <FacilitiesPage />;
       case '/gallery':
         return <GalleryPage />;
       case '/contact':

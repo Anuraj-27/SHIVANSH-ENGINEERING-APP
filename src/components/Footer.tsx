@@ -72,6 +72,11 @@ export const Footer: React.FC = () => {
                 </Link>
               </li>
               <li>
+                <Link href="/facilities" className="text-ink hover:underline decoration-sage underline-offset-4 transition-colors duration-150">
+                  Facilities
+                </Link>
+              </li>
+              <li>
                 <Link href="/gallery" className="text-ink hover:underline decoration-sage underline-offset-4 transition-colors duration-150">
                   Gallery
                 </Link>

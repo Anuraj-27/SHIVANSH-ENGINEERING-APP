@@ -44,7 +44,8 @@ type MediaSection =
   | 'homepage_hero'
   | 'gallery'
   | 'processing_line'
-  | 'equipment';
+  | 'equipment'
+  | 'facilities';
 
 interface SupabaseMediaRow {
   id?: unknown;
@@ -78,6 +79,7 @@ const VALID_MEDIA_SECTIONS = new Set<MediaSection>([
   'gallery',
   'processing_line',
   'equipment',
+  'facilities',
 ]);
 
 const VALID_GALLERY_CATEGORIES = new Set(['processing-line', 'equipment', 'installation']);

@@ -118,11 +118,12 @@ async function publishMedia(request: Request, env: AdminEnvironment) {
   const title = field('title');
   const altText = field('altText');
   const category = field('category');
-  const isProduct = section === 'processing_line' || section === 'equipment';
+  const isSlotted =
+    section === 'processing_line' || section === 'equipment' || section === 'facilities';
   const validCategories = ['processing-line', 'equipment', 'installation'];
-  if (!['gallery', 'homepage_hero', 'processing_line', 'equipment'].includes(section)
+  if (!['gallery', 'homepage_hero', 'processing_line', 'equipment', 'facilities'].includes(section)
     || !title || title.length > 160 || altText.length > 240
-    || (isProduct && (!slot || slot.length > 160 || !/^[a-z0-9-]+$/.test(slot)))
+    || (isSlotted && (!slot || slot.length > 160 || !/^[a-z0-9-]+$/.test(slot)))
     || (section === 'gallery' && category !== '' && !validCategories.includes(category))) {
     return reply(400, { ok: false, error: 'Check the image name and destination.' });
   }
@@ -146,14 +147,15 @@ async function publishMedia(request: Request, env: AdminEnvironment) {
       method: 'POST',
       headers: { apikey: secret, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
       body: JSON.stringify({
-        id, section, slot: isProduct ? slot : null, storage_path: path, title,
+        id, section, slot: isSlotted ? slot : null, storage_path: path, title,
         alt_text: altText || title, is_published: true,
         metadata: section === 'gallery' && category ? { category } : {},
-        display_order: isProduct || section === 'homepage_hero' ? -2147483648 : 0,
+        display_order: isSlotted || section === 'homepage_hero' ? -2147483648 : 0,
       }),
     });
     if (!record.ok) return reply(502, { ok: false, error: 'The image uploaded, but publication could not be confirmed.' });
-    return reply(201, { ok: true, id });
+    const imageUrl = `${origin}/storage/v1/object/public/website-media/${path}`;
+    return reply(201, { ok: true, id, section, slot: isSlotted ? slot : null, imageUrl });
   } catch {
     return reply(502, { ok: false, error: 'Publication could not be confirmed. Check the public page before retrying.' });
   }

@@ -5,9 +5,7 @@ import {
   Cog,
   DraftingCompass,
   Factory,
-  PencilRuler,
   RefreshCw,
-  Repeat,
   ScanSearch,
   Wrench,
 } from 'lucide-react';
@@ -53,8 +51,6 @@ const SERVICES: ServiceItem[] = [
   { id: 'refurbish', title: 'Refurbish', Icon: Wrench },
   { id: 'reverse-engineering', title: 'Reverse engineering', Icon: ScanSearch },
   { id: 'second-hand-lines', title: 'Engineering for second hand lines', Icon: RefreshCw },
-  { id: 're-engineering', title: 'Re-Engineering and replacement', Icon: Repeat },
-  { id: 'foundation-drawing', title: 'Founding drawing', Icon: PencilRuler },
 ];
 
 export const ServicesPage: React.FC = () => {

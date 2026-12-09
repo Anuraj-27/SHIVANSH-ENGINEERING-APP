@@ -183,6 +183,19 @@ export const Navbar: React.FC = () => {
               Services
             </Link>
 
+            {/* Facilities */}
+            <Link
+              href="/facilities"
+              onClick={closeAllMenus}
+              className={`text-sm font-medium transition-colors duration-150 py-1 relative ${
+                currentPath === '/facilities'
+                  ? 'text-ink font-semibold border-b-2 border-sage'
+                  : 'text-ink/85 hover:text-ink border-b-2 border-transparent hover:border-sage'
+              }`}
+            >
+              Facilities
+            </Link>
+
             {/* Gallery */}
             <Link
               href="/gallery"
@@ -301,6 +314,16 @@ export const Navbar: React.FC = () => {
             }`}
           >
             Services
+          </Link>
+
+          <Link
+            href="/facilities"
+            onClick={closeAllMenus}
+            className={`block w-full text-left py-2.5 text-base font-medium border-b border-border transition-colors duration-150 ${
+              currentPath === '/facilities' ? 'text-ink font-semibold underline decoration-sage underline-offset-4' : 'text-ink'
+            }`}
+          >
+            Facilities
           </Link>
 
           <Link
