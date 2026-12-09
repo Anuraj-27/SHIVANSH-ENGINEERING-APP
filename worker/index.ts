@@ -198,24 +198,54 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
   }
 
   try {
-    const supabaseRes = await fetch(`${supabaseOrigin}/rest/v1/website_media?${queryParams.toString()}`, {
-      method: 'GET',
-      headers,
-    });
+    const includeHiddenBundled = !requestedSection || requestedSection === 'gallery';
+    const [supabaseRes, hiddenBundledRes] = await Promise.all([
+      fetch(`${supabaseOrigin}/rest/v1/website_media?${queryParams.toString()}`, {
+        method: 'GET',
+        headers,
+      }),
+      includeHiddenBundled
+        ? fetch(`${supabaseOrigin}/rest/v1/hidden_gallery_defaults?select=bundled_id`, {
+            method: 'GET',
+            headers,
+          }).catch(() => null)
+        : Promise.resolve(null),
+    ]);
 
     if (!supabaseRes.ok) {
       console.error(`Supabase media query failed with status ${supabaseRes.status}`);
       return jsonResponse(
-        { ok: false, items: [], error: 'Unable to load published media right now.' },
+        { ok: false, items: [], hiddenBundledGalleryIds: [], error: 'Unable to load published media right now.' },
         502
       );
     }
 
+    const hiddenBundledGalleryIds: string[] = [];
+    if (hiddenBundledRes && hiddenBundledRes.ok) {
+      const hiddenRows = (await hiddenBundledRes.json().catch(() => null)) as unknown;
+      if (Array.isArray(hiddenRows)) {
+        for (const row of hiddenRows) {
+          if (
+            row &&
+            typeof row === 'object' &&
+            typeof (row as { bundled_id?: unknown }).bundled_id === 'string'
+          ) {
+            const bundledId = (row as { bundled_id: string }).bundled_id.trim();
+            if (/^gal-[a-z0-9-]+$/.test(bundledId)) {
+              hiddenBundledGalleryIds.push(bundledId);
+            }
+          }
+        }
+      }
+    }
+
     const rawRows = (await supabaseRes.json().catch(() => null)) as unknown;
     if (!Array.isArray(rawRows)) {
-      return jsonResponse({ ok: true, items: [] }, 200, {
-        'Cache-Control': 'public, max-age=60, s-maxage=60',
-      });
+      return jsonResponse(
+        { ok: true, items: [], hiddenBundledGalleryIds },
+        200,
+        { 'Cache-Control': 'no-store' }
+      );
     }
 
     const items: PublicMediaItem[] = [];
@@ -288,14 +318,14 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
     }
 
     return jsonResponse(
-      { ok: true, items },
+      { ok: true, items, hiddenBundledGalleryIds },
       200,
-      { 'Cache-Control': 'public, max-age=60, s-maxage=60' }
+      { 'Cache-Control': 'no-store' }
     );
   } catch {
     console.error('Supabase media network request failed');
     return jsonResponse(
-      { ok: false, items: [], error: 'Unable to reach the published media service.' },
+      { ok: false, items: [], hiddenBundledGalleryIds: [], error: 'Unable to reach the published media service.' },
       502
     );
   }

@@ -8,33 +8,13 @@ export interface GalleryPhoto {
   uploadedAt: string;
 }
 
-export interface ProcessingLineMedia {
-  [lineSlug: string]: {
-    mainImage: string;
-    additionalImages?: string[];
-  };
-}
-
-export interface EquipmentMedia {
-  [equipmentName: string]: {
-    imageUrl: string;
-    caption?: string;
-  };
-}
-
 export interface LandingShowcaseImage {
   id: string;
   title: string;
   imageUrl: string;
 }
 
-export const STORAGE_KEYS = {
-  GALLERY: 'shivansh_gallery_media',
-  PROCESSING_LINES: 'shivansh_processing_lines_media',
-  EQUIPMENTS: 'shivansh_equipments_media',
-  LANDING_IMAGES: 'shivansh_landing_images',
-  HERO_IMAGE: 'shivansh_hero_media',
-};
+const LANDING_IMAGES_STORAGE_KEY = 'shivansh_landing_images';
 
 // Initial default landing showcase images
 export const DEFAULT_LANDING_IMAGES: LandingShowcaseImage[] = [
@@ -126,7 +106,7 @@ export const DEFAULT_GALLERY: GalleryPhoto[] = [
 export const getStoredLandingImages = (): LandingShowcaseImage[] => {
   if (typeof window === 'undefined') return DEFAULT_LANDING_IMAGES;
   try {
-    const data = localStorage.getItem(STORAGE_KEYS.LANDING_IMAGES);
+    const data = localStorage.getItem(LANDING_IMAGES_STORAGE_KEY);
     if (data) {
       const parsed = JSON.parse(data);
       if (Array.isArray(parsed) && parsed.length > 0) return parsed;
@@ -137,136 +117,3 @@ export const getStoredLandingImages = (): LandingShowcaseImage[] => {
   return DEFAULT_LANDING_IMAGES;
 };
 
-export const saveLandingImages = (items: LandingShowcaseImage[]) => {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(STORAGE_KEYS.LANDING_IMAGES, JSON.stringify(items));
-    window.dispatchEvent(new Event('shivansh-media-updated'));
-  } catch (e) {
-    console.error('Failed to save landing images', e);
-  }
-};
-
-export const getStoredGallery = (): GalleryPhoto[] => {
-  if (typeof window === 'undefined') return DEFAULT_GALLERY;
-  try {
-    const data = localStorage.getItem(STORAGE_KEYS.GALLERY);
-    if (data) return JSON.parse(data);
-  } catch (e) {
-    console.error('Failed to load gallery from storage', e);
-  }
-  return DEFAULT_GALLERY;
-};
-
-export const saveGallery = (items: GalleryPhoto[]) => {
-  if (typeof window === 'undefined') return;
-  try {
-    localStorage.setItem(STORAGE_KEYS.GALLERY, JSON.stringify(items));
-    window.dispatchEvent(new Event('shivansh-media-updated'));
-  } catch (e) {
-    console.error('Failed to save gallery', e);
-  }
-};
-
-export const getStoredProcessingLinesMedia = (): ProcessingLineMedia => {
-  if (typeof window === 'undefined') return {};
-  try {
-    const data = localStorage.getItem(STORAGE_KEYS.PROCESSING_LINES);
-    if (data) return JSON.parse(data);
-  } catch (e) {
-    console.error('Failed to load processing lines media', e);
-  }
-  return {};
-};
-
-export const saveProcessingLineMedia = (slug: string, mainImage: string, additionalImages?: string[]) => {
-  if (typeof window === 'undefined') return;
-  try {
-    const current = getStoredProcessingLinesMedia();
-    current[slug] = {
-      mainImage,
-      additionalImages: additionalImages || current[slug]?.additionalImages || [],
-    };
-    localStorage.setItem(STORAGE_KEYS.PROCESSING_LINES, JSON.stringify(current));
-    window.dispatchEvent(new Event('shivansh-media-updated'));
-  } catch (e) {
-    console.error('Failed to save processing line media', e);
-  }
-};
-
-export const getStoredEquipmentsMedia = (): EquipmentMedia => {
-  if (typeof window === 'undefined') return {};
-  try {
-    const data = localStorage.getItem(STORAGE_KEYS.EQUIPMENTS);
-    if (data) return JSON.parse(data);
-  } catch (e) {
-    console.error('Failed to load equipments media', e);
-  }
-  return {};
-};
-
-export const saveEquipmentMedia = (equipmentName: string, imageUrl: string, caption?: string) => {
-  if (typeof window === 'undefined') return;
-  try {
-    const current = getStoredEquipmentsMedia();
-    current[equipmentName] = { imageUrl, caption };
-    localStorage.setItem(STORAGE_KEYS.EQUIPMENTS, JSON.stringify(current));
-    window.dispatchEvent(new Event('shivansh-media-updated'));
-  } catch (e) {
-    console.error('Failed to save equipment media', e);
-  }
-};
-
-export const removeEquipmentMedia = (equipmentName: string) => {
-  if (typeof window === 'undefined') return;
-  try {
-    const current = getStoredEquipmentsMedia();
-    delete current[equipmentName];
-    localStorage.setItem(STORAGE_KEYS.EQUIPMENTS, JSON.stringify(current));
-    window.dispatchEvent(new Event('shivansh-media-updated'));
-  } catch (e) {
-    console.error('Failed to remove equipment media', e);
-  }
-};
-
-// Helper: Compress image to avoid hitting localStorage limit
-export const processAndCompressImage = (file: File): Promise<string> => {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = (e) => {
-      const img = new window.Image();
-      img.onload = () => {
-        const canvas = document.createElement('canvas');
-        let width = img.width;
-        let height = img.height;
-
-        const maxDimension = 1280;
-        if (width > maxDimension || height > maxDimension) {
-          if (width > height) {
-            height = Math.round((height * maxDimension) / width);
-            width = maxDimension;
-          } else {
-            width = Math.round((width * maxDimension) / height);
-            height = maxDimension;
-          }
-        }
-
-        canvas.width = width;
-        canvas.height = height;
-        const ctx = canvas.getContext('2d');
-        if (!ctx) {
-          resolve(e.target?.result as string);
-          return;
-        }
-
-        ctx.drawImage(img, 0, 0, width, height);
-        const compressedDataUrl = canvas.toDataURL('image/jpeg', 0.85);
-        resolve(compressedDataUrl);
-      };
-      img.onerror = reject;
-      img.src = e.target?.result as string;
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
-};

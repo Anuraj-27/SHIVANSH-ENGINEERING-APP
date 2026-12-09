@@ -1,5 +1,5 @@
-import React, { useState } from 'react';
-import { Cog, ArrowRight } from 'lucide-react';
+import React, { useEffect, useState } from 'react';
+import { Cog, ArrowRight, X } from 'lucide-react';
 import { useRouter } from '../router/Router';
 import { usePublishedMedia, getPublishedEquipmentImage } from '../services/publishedMedia';
 
@@ -33,12 +33,31 @@ export const EQUIPMENTS_LIST = [
   'Leveller Unit',
   'Hydraulics Power Packs',
   'Coil Handling Equipment’s',
+  'Floor Coil Car',
 ];
+
+interface EquipmentLightboxItem {
+  name: string;
+  imageUrl: string;
+  alt: string;
+}
 
 export const EquipmentsPage: React.FC = () => {
   const { navigate } = useRouter();
   const { items: publishedMedia } = usePublishedMedia();
   const [failedImageUrls, setFailedImageUrls] = useState<Record<string, boolean>>({});
+  const [lightboxItem, setLightboxItem] = useState<EquipmentLightboxItem | null>(null);
+
+  useEffect(() => {
+    if (!lightboxItem) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setLightboxItem(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [lightboxItem]);
 
   const handleImageError = (imageUrl: string) => {
     setFailedImageUrls((prev) => (prev[imageUrl] ? prev : { ...prev, [imageUrl]: true }));
@@ -63,7 +82,7 @@ export const EquipmentsPage: React.FC = () => {
           </div>
 
           <div className="text-xs font-sans text-ink font-semibold uppercase tracking-[0.1em]">
-            TOTAL 29 HEAVY MACHINERY &amp; AUXILIARY UNITS
+            TOTAL {EQUIPMENTS_LIST.length} HEAVY MACHINERY &amp; AUXILIARY UNITS
           </div>
         </div>
 
@@ -83,7 +102,7 @@ export const EquipmentsPage: React.FC = () => {
 
             return (
               <article
-                key={idx}
+                key={name}
                 className="bg-ivory rounded-2xl border border-border p-4 sm:p-5 flex flex-col text-center shadow-soft-diffused overflow-hidden"
               >
                 <div className="flex items-center justify-end mb-2">
@@ -94,13 +113,26 @@ export const EquipmentsPage: React.FC = () => {
 
                 <div className="w-full aspect-[4/3] rounded-xl border border-border bg-canvas p-2.5 sm:p-3 flex items-center justify-center overflow-hidden mb-3.5">
                   {showPhoto && publishedPhoto ? (
-                    <img
-                      src={publishedPhoto.imageUrl}
-                      alt={imageAlt}
-                      referrerPolicy="no-referrer"
-                      onError={() => handleImageError(publishedPhoto.imageUrl)}
-                      className="w-full h-full object-contain object-center"
-                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setLightboxItem({
+                          name,
+                          imageUrl: publishedPhoto.imageUrl,
+                          alt: imageAlt,
+                        })
+                      }
+                      aria-label={`View full image of ${name}`}
+                      className="w-full h-full flex items-center justify-center cursor-zoom-in rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                    >
+                      <img
+                        src={publishedPhoto.imageUrl}
+                        alt={imageAlt}
+                        referrerPolicy="no-referrer"
+                        onError={() => handleImageError(publishedPhoto.imageUrl)}
+                        className="w-full h-full object-contain object-center"
+                      />
+                    </button>
                   ) : (
                     <Cog className="w-8 h-8 text-ink/20" aria-hidden="true" />
                   )}
@@ -128,8 +160,9 @@ export const EquipmentsPage: React.FC = () => {
           </div>
 
           <button
+            type="button"
             onClick={() => navigate('/contact')}
-            className="px-7 py-3 text-xs sm:text-sm font-semibold text-ivory bg-ink hover:bg-ink-hover rounded-xl transition-colors duration-150 shadow-soft-diffused flex items-center gap-2 font-sans whitespace-nowrap"
+            className="px-7 py-3 text-xs sm:text-sm font-semibold text-ivory bg-ink hover:bg-ink-hover rounded-xl transition-colors duration-150 shadow-soft-diffused flex items-center gap-2 font-sans whitespace-nowrap cursor-pointer"
           >
             <span>Request Equipment Quote</span>
             <ArrowRight className="w-4 h-4" />
@@ -137,6 +170,46 @@ export const EquipmentsPage: React.FC = () => {
         </div>
 
       </div>
+
+      {/* Full-Image Lightbox */}
+      {lightboxItem && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`Full image of ${lightboxItem.name}`}
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6 bg-ink/85"
+          onClick={() => setLightboxItem(null)}
+        >
+          <div
+            className="relative w-full max-w-5xl max-h-[92vh] flex flex-col items-center"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="w-full flex justify-end mb-2">
+              <button
+                type="button"
+                onClick={() => setLightboxItem(null)}
+                aria-label="Close full image preview"
+                className="p-2 rounded-xl bg-ivory text-ink border border-border hover:bg-canvas transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ivory"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <div className="w-full flex-1 flex items-center justify-center overflow-hidden rounded-2xl bg-canvas/10 p-2">
+              <img
+                src={lightboxItem.imageUrl}
+                alt={lightboxItem.alt}
+                referrerPolicy="no-referrer"
+                className="max-w-full max-h-[76vh] w-auto h-auto object-contain rounded-xl"
+              />
+            </div>
+
+            <div className="mt-3 px-4 py-2 rounded-xl bg-ivory/95 border border-border text-sm sm:text-base font-semibold text-ink text-center">
+              {lightboxItem.name}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

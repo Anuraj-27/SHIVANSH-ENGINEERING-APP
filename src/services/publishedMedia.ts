@@ -1,5 +1,5 @@
-import { useState, useEffect } from 'react';
-import { GalleryPhoto } from './mediaStore';
+import { useState, useEffect, useCallback } from 'react';
+import { DEFAULT_GALLERY, GalleryPhoto } from './mediaStore';
 
 export type PublishedMediaSection =
   | 'homepage_showcase'
@@ -26,11 +26,24 @@ export interface PublishedMediaItem {
 interface MediaApiResponse {
   ok?: boolean;
   items?: PublishedMediaItem[];
+  hiddenBundledGalleryIds?: string[];
+}
+
+interface PublishedMediaSnapshot {
+  items: PublishedMediaItem[];
+  hiddenBundledGalleryIds: string[];
 }
 
 const PUBLISHED_MEDIA_EVENT = 'shivansh-published-media-updated';
 let cachedItems: PublishedMediaItem[] | null = null;
-let inFlightRequest: Promise<PublishedMediaItem[]> | null = null;
+let cachedHiddenBundledGalleryIds: string[] = [];
+let inFlightRequest: Promise<PublishedMediaSnapshot> | null = null;
+
+function notifyPublishedMediaUpdated(): void {
+  if (typeof window !== 'undefined') {
+    window.dispatchEvent(new Event(PUBLISHED_MEDIA_EVENT));
+  }
+}
 
 export function normalizeMediaSlot(value: string): string {
   return value
@@ -40,25 +53,48 @@ export function normalizeMediaSlot(value: string): string {
     .replace(/^-+|-+$/g, '');
 }
 
-export async function fetchPublishedMedia(forceRefresh = false): Promise<PublishedMediaItem[]> {
+export async function fetchPublishedMedia(forceRefresh = false): Promise<PublishedMediaSnapshot> {
   if (!forceRefresh && cachedItems !== null) {
-    return cachedItems;
+    return {
+      items: cachedItems,
+      hiddenBundledGalleryIds: cachedHiddenBundledGalleryIds,
+    };
   }
 
   if (forceRefresh || !inFlightRequest) {
     inFlightRequest = fetch('/api/media', {
       method: 'GET',
       headers: { Accept: 'application/json' },
-      ...(forceRefresh ? { cache: 'no-store' as const } : {}),
+      cache: 'no-store',
     })
       .then(async (res) => {
-        if (!res.ok) return cachedItems ?? [];
+        if (!res.ok) {
+          return {
+            items: cachedItems ?? [],
+            hiddenBundledGalleryIds: cachedHiddenBundledGalleryIds,
+          };
+        }
         const data = (await res.json().catch(() => null)) as MediaApiResponse | null;
-        if (!data?.ok || !Array.isArray(data.items)) return cachedItems ?? [];
+        if (!data?.ok || !Array.isArray(data.items)) {
+          return {
+            items: cachedItems ?? [],
+            hiddenBundledGalleryIds: cachedHiddenBundledGalleryIds,
+          };
+        }
         cachedItems = data.items;
-        return data.items;
+        cachedHiddenBundledGalleryIds = Array.isArray(data.hiddenBundledGalleryIds)
+          ? data.hiddenBundledGalleryIds.filter((id): id is string => typeof id === 'string')
+          : [];
+        notifyPublishedMediaUpdated();
+        return {
+          items: cachedItems,
+          hiddenBundledGalleryIds: cachedHiddenBundledGalleryIds,
+        };
       })
-      .catch(() => cachedItems ?? [])
+      .catch(() => ({
+        items: cachedItems ?? [],
+        hiddenBundledGalleryIds: cachedHiddenBundledGalleryIds,
+      }))
       .finally(() => {
         inFlightRequest = null;
       });
@@ -70,26 +106,47 @@ export async function fetchPublishedMedia(forceRefresh = false): Promise<Publish
 export function prependPublishedMediaItem(item: PublishedMediaItem): void {
   const existing = cachedItems ?? [];
   cachedItems = [item, ...existing.filter((entry) => entry.id !== item.id)];
-  if (typeof window !== 'undefined') {
-    window.dispatchEvent(new Event(PUBLISHED_MEDIA_EVENT));
-  }
+  notifyPublishedMediaUpdated();
 }
 
-export function usePublishedMedia(): { items: PublishedMediaItem[]; loaded: boolean } {
+export function removePublishedGalleryItemFromCache(id: string): void {
+  const existing = cachedItems ?? [];
+  cachedItems = existing.filter((entry) => !(entry.section === 'gallery' && entry.id === id));
+  notifyPublishedMediaUpdated();
+}
+
+export function hideBundledGalleryItemInCache(bundledId: string): void {
+  if (!cachedHiddenBundledGalleryIds.includes(bundledId)) {
+    cachedHiddenBundledGalleryIds = [...cachedHiddenBundledGalleryIds, bundledId];
+  }
+  notifyPublishedMediaUpdated();
+}
+
+export function usePublishedMedia(): {
+  items: PublishedMediaItem[];
+  hiddenBundledGalleryIds: string[];
+  loaded: boolean;
+  refresh: () => Promise<PublishedMediaSnapshot>;
+} {
   const [items, setItems] = useState<PublishedMediaItem[]>(cachedItems ?? []);
+  const [hiddenBundledGalleryIds, setHiddenBundledGalleryIds] = useState<string[]>(
+    cachedHiddenBundledGalleryIds
+  );
   const [loaded, setLoaded] = useState<boolean>(cachedItems !== null);
 
   useEffect(() => {
     let active = true;
     fetchPublishedMedia().then((result) => {
       if (!active) return;
-      setItems(result);
+      setItems(result.items);
+      setHiddenBundledGalleryIds(result.hiddenBundledGalleryIds);
       setLoaded(true);
     });
 
     const handleUpdated = () => {
       if (!active) return;
       setItems(cachedItems ?? []);
+      setHiddenBundledGalleryIds(cachedHiddenBundledGalleryIds);
       setLoaded(true);
     };
 
@@ -100,7 +157,9 @@ export function usePublishedMedia(): { items: PublishedMediaItem[]; loaded: bool
     };
   }, []);
 
-  return { items, loaded };
+  const refresh = useCallback(() => fetchPublishedMedia(true), []);
+
+  return { items, hiddenBundledGalleryIds, loaded, refresh };
 }
 
 export function getPublishedHomepageHero(items: PublishedMediaItem[]): PublishedMediaItem | null {
@@ -111,6 +170,7 @@ export function getPublishedHomepageHero(items: PublishedMediaItem[]): Published
 
 export interface PublishedGalleryPhoto extends GalleryPhoto {
   altText?: string;
+  source?: 'uploaded' | 'bundled';
 }
 
 export function getPublishedGalleryPhotos(items: PublishedMediaItem[]): PublishedGalleryPhoto[] {
@@ -123,7 +183,24 @@ export function getPublishedGalleryPhotos(items: PublishedMediaItem[]): Publishe
       category: item.category,
       imageUrl: item.imageUrl,
       uploadedAt: item.uploadedAt || '',
+      source: 'uploaded',
     }));
+}
+
+export function getVisibleGalleryPhotos(
+  items: PublishedMediaItem[],
+  hiddenBundledGalleryIds: string[]
+): PublishedGalleryPhoto[] {
+  const hiddenSet = new Set(hiddenBundledGalleryIds);
+  const uploaded = getPublishedGalleryPhotos(items);
+  const bundled: PublishedGalleryPhoto[] = DEFAULT_GALLERY.filter(
+    (item) => !hiddenSet.has(item.id)
+  ).map((item) => ({
+    ...item,
+    altText: item.title,
+    source: 'bundled',
+  }));
+  return [...uploaded, ...bundled];
 }
 
 export function getPublishedProcessingLineImage(

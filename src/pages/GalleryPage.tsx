@@ -1,21 +1,15 @@
 import React, { useState, useEffect } from 'react';
-import { Image as ImageIcon, X, Eye } from 'lucide-react';
-import { DEFAULT_GALLERY } from '../services/mediaStore';
+import { X, Eye } from 'lucide-react';
 import {
   usePublishedMedia,
-  getPublishedGalleryPhotos,
+  getVisibleGalleryPhotos,
   PublishedGalleryPhoto,
 } from '../services/publishedMedia';
-import { useRouter } from '../router/Router';
 
 export const GalleryPage: React.FC = () => {
-  const { navigate } = useRouter();
-  const { items: publishedMedia } = usePublishedMedia();
-  const publishedGallery = getPublishedGalleryPhotos(publishedMedia);
-  const galleryItems: PublishedGalleryPhoto[] =
-    [...publishedGallery, ...DEFAULT_GALLERY];
+  const { items: publishedMedia, hiddenBundledGalleryIds } = usePublishedMedia();
+  const galleryItems = getVisibleGalleryPhotos(publishedMedia, hiddenBundledGalleryIds);
 
-  const [activeTab, setActiveTab] = useState<'all' | 'processing-line' | 'equipment'>('all');
   const [selectedPhoto, setSelectedPhoto] = useState<PublishedGalleryPhoto | null>(null);
 
   useEffect(() => {
@@ -29,136 +23,57 @@ export const GalleryPage: React.FC = () => {
     return () => document.removeEventListener('keydown', handleKeyDown);
   }, [selectedPhoto]);
 
-  const filteredItems =
-    activeTab === 'all'
-      ? galleryItems
-      : galleryItems.filter((item) => item.category === activeTab);
-
   return (
-    <div className="bg-canvas min-h-[80vh] py-16 border-b border-border relative font-sans">
-      <div className="blueprint-watermark" />
+    <div className="bg-canvas min-h-[80vh] py-10 sm:py-12 border-b border-border relative font-sans">
+      <div className="blueprint-watermark" aria-hidden="true" />
 
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
-        
-        {/* Page Header */}
-        <div className="border-b border-border pb-8 mb-12 flex flex-col md:flex-row md:items-end justify-between gap-6">
-          <div>
-            <div className="flex items-center gap-2 text-xs font-sans font-semibold uppercase tracking-[0.1em] text-ink mb-2">
-              <ImageIcon className="w-4 h-4 text-sage" />
-              FIELD INSTALLATIONS &amp; WORKSHOP MACHINERY
-            </div>
-            <h1 className="font-display font-normal text-4xl sm:text-5xl text-ink tracking-normal">
-              Gallery
-            </h1>
-          </div>
-
-          {/* Interactive filter tabs */}
-          <div className="inline-flex p-1 bg-ivory border border-border rounded-xl self-start md:self-end">
-            <button
-              type="button"
-              onClick={() => setActiveTab('all')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
-                activeTab === 'all'
-                  ? 'bg-ink text-ivory'
-                  : 'text-ink hover:bg-canvas'
-              }`}
-            >
-              All ({galleryItems.length})
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('processing-line')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
-                activeTab === 'processing-line'
-                  ? 'bg-ink text-ivory'
-                  : 'text-ink hover:bg-canvas'
-              }`}
-            >
-              Processing Lines
-            </button>
-            <button
-              type="button"
-              onClick={() => setActiveTab('equipment')}
-              className={`px-4 py-2 text-xs font-semibold rounded-lg transition-colors duration-150 ${
-                activeTab === 'equipment'
-                  ? 'bg-ink text-ivory'
-                  : 'text-ink hover:bg-canvas'
-              }`}
-            >
-              Equipments
-            </button>
-          </div>
-        </div>
-
-        {/* Section Title */}
-        <div className="border-b border-border pb-3 mb-8 flex items-center justify-between gap-4">
-          <h2 className="font-display font-normal text-2xl sm:text-3xl text-ink tracking-normal">
-            Commissioned Field Installations &amp; OEM Machinery
-          </h2>
-          <span className="text-xs font-sans font-medium tabular-nums text-ink shrink-0">
-            {filteredItems.length} Photographs on file
-          </span>
-        </div>
+        <h1 className="sr-only">Gallery</h1>
 
         {/* Gallery Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-16">
-          {filteredItems.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSelectedPhoto(item)}
-              className="bg-ivory rounded-2xl border border-border overflow-hidden shadow-soft-diffused hover:border-sage hover:shadow-card-elevated transition-[border-color,box-shadow] duration-200 cursor-pointer group flex flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
-            >
-              <div className="relative w-full aspect-[16/10] bg-canvas overflow-hidden">
-                <img
-                  src={item.imageUrl}
-                  alt={item.altText || item.title}
-                  onError={(e) => {
-                    const target = e.currentTarget;
-                    const fallback = `${window.location.origin}/slitting-line-factory.png`;
-                    if (target.src !== fallback) {
-                      target.src = '/slitting-line-factory.png';
-                    }
-                  }}
-                  className="w-full h-full object-cover"
-                />
-                <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
-                  <span className="px-3.5 py-2 bg-ivory text-ink border border-border font-semibold text-xs rounded-xl shadow-soft-diffused flex items-center gap-1.5">
-                    <Eye className="w-3.5 h-3.5 text-sage" />
-                    <span>View Photo</span>
+        {galleryItems.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {galleryItems.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSelectedPhoto(item)}
+                className="bg-ivory rounded-2xl border border-border overflow-hidden shadow-soft-diffused hover:border-sage hover:shadow-card-elevated transition-[border-color,box-shadow] duration-200 cursor-pointer group flex flex-col text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+              >
+                <div className="relative w-full aspect-[16/10] bg-canvas overflow-hidden">
+                  <img
+                    src={item.imageUrl}
+                    alt={item.altText || item.title}
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      const fallback = `${window.location.origin}/slitting-line-factory.png`;
+                      if (target.src !== fallback) {
+                        target.src = '/slitting-line-factory.png';
+                      }
+                    }}
+                    className="w-full h-full object-cover"
+                  />
+                  <div className="absolute inset-0 bg-ink/40 opacity-0 group-hover:opacity-100 transition-opacity duration-150 flex items-center justify-center">
+                    <span className="px-3.5 py-2 bg-ivory text-ink border border-border font-semibold text-xs rounded-xl shadow-soft-diffused flex items-center gap-1.5">
+                      <Eye className="w-3.5 h-3.5 text-sage" />
+                      <span>View Photo</span>
+                    </span>
+                  </div>
+                </div>
+
+                <div className="px-4 py-3.5">
+                  <span className="block text-base font-semibold text-ink leading-snug break-words">
+                    {item.title}
                   </span>
                 </div>
-              </div>
-
-              <div className="px-4 py-3.5">
-                <h3 className="text-base font-semibold text-ink leading-snug break-words">
-                  {item.title}
-                </h3>
-              </div>
-            </button>
-          ))}
-        </div>
-
-        {/* Bottom Action */}
-        <div className="p-8 rounded-2xl border border-border bg-ivory shadow-soft-diffused flex flex-col md:flex-row items-center justify-between gap-6">
-          <div>
-            <h3 className="font-display font-normal text-xl sm:text-2xl text-ink">
-              Installation GA Drawings &amp; Plant Layouts
-            </h3>
-            <div className="text-xs font-sans font-semibold text-ink uppercase tracking-[0.1em] mt-1">
-              General Arrangement (GA) Engineering Drawings Available
-            </div>
+              </button>
+            ))}
           </div>
-
-          <button
-            type="button"
-            onClick={() => navigate('/contact')}
-            className="px-7 py-3 text-xs sm:text-sm font-semibold text-ivory bg-ink hover:bg-ink-hover rounded-xl transition-colors duration-150 shadow-soft-diffused whitespace-nowrap"
-          >
-            Contact Engineering Team
-          </button>
-        </div>
-
+        ) : (
+          <div className="py-20 text-center text-sm text-ink/70">
+            No gallery photos available right now.
+          </div>
+        )}
       </div>
 
       {/* Lightbox Modal */}

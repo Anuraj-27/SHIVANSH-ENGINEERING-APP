@@ -1,0 +1,259 @@
+import { useEffect, useState } from 'react';
+import { AlertCircle, CheckCircle2, RefreshCw, Trash2, X } from 'lucide-react';
+import {
+  getVisibleGalleryPhotos,
+  hideBundledGalleryItemInCache,
+  removePublishedGalleryItemFromCache,
+  usePublishedMedia,
+  type PublishedGalleryPhoto,
+} from '../services/publishedMedia';
+
+interface GalleryStatus {
+  type: 'success' | 'error';
+  text: string;
+}
+
+export function AdminGalleryManager({ onSessionExpired }: { onSessionExpired: () => void }) {
+  const { items: publishedMedia, hiddenBundledGalleryIds, loaded, refresh } = usePublishedMedia();
+  const visiblePhotos = getVisibleGalleryPhotos(publishedMedia, hiddenBundledGalleryIds);
+
+  const [confirmTarget, setConfirmTarget] = useState<PublishedGalleryPhoto | null>(null);
+  const [removing, setRemoving] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [status, setStatus] = useState<GalleryStatus | null>(null);
+
+  useEffect(() => {
+    if (!confirmTarget || removing) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        setConfirmTarget(null);
+      }
+    };
+    document.addEventListener('keydown', handleKeyDown);
+    return () => document.removeEventListener('keydown', handleKeyDown);
+  }, [confirmTarget, removing]);
+
+  async function handleRefresh() {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      await refresh();
+    } finally {
+      setRefreshing(false);
+    }
+  }
+
+  async function confirmDelete() {
+    if (!confirmTarget || removing) return;
+    const target = confirmTarget;
+    const source = target.source === 'bundled' ? 'bundled' : 'uploaded';
+
+    setRemoving(true);
+    setStatus(null);
+    try {
+      const response = await fetch('/api/admin/gallery-remove', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ id: target.id, source }),
+      });
+
+      if (response.status === 401) {
+        setConfirmTarget(null);
+        onSessionExpired();
+        return;
+      }
+
+      const result = (await response.json().catch(() => null)) as {
+        ok?: boolean;
+        error?: string;
+      } | null;
+
+      if (!response.ok || !result?.ok) {
+        setConfirmTarget(null);
+        setStatus({
+          type: 'error',
+          text: result?.error || `Could not remove “${target.title}” from the Gallery.`,
+        });
+        return;
+      }
+
+      if (source === 'uploaded') {
+        removePublishedGalleryItemFromCache(target.id);
+      } else {
+        hideBundledGalleryItemInCache(target.id);
+      }
+
+      await refresh();
+      setConfirmTarget(null);
+      setStatus({
+        type: 'success',
+        text: `Removed “${target.title}” from the public Gallery.`,
+      });
+    } catch {
+      setConfirmTarget(null);
+      setStatus({
+        type: 'error',
+        text: `Could not confirm removal of “${target.title}”. Please refresh and try again.`,
+      });
+    } finally {
+      setRemoving(false);
+    }
+  }
+
+  return (
+    <section className="rounded-2xl border border-border bg-ivory p-6 text-ink">
+      <div className="flex flex-wrap items-center justify-between gap-4 border-b border-border pb-4 mb-6">
+        <div>
+          <h2 className="font-display text-2xl font-normal text-ink">
+            Public Gallery Photos ({visiblePhotos.length})
+          </h2>
+          <p className="text-sm text-ink/80 mt-0.5">
+            Photos currently shown on the public Gallery page. Removing an entry hides it from the Gallery while keeping its source file intact.
+          </p>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleRefresh}
+          disabled={refreshing}
+          className="px-3.5 py-2 rounded-xl border border-border bg-canvas/60 hover:bg-canvas text-xs font-semibold text-ink transition-colors duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+        >
+          <RefreshCw className={`w-3.5 h-3.5 text-sage ${refreshing ? 'animate-spin' : ''}`} />
+          <span>{refreshing ? 'Refreshing…' : 'Refresh list'}</span>
+        </button>
+      </div>
+
+      {status && (
+        <div
+          role={status.type === 'error' ? 'alert' : 'status'}
+          className={`mb-6 rounded-xl border px-4 py-3 text-sm flex items-start gap-2.5 ${
+            status.type === 'error'
+              ? 'border-terracotta bg-terracotta/10 text-ink'
+              : 'border-sage bg-canvas text-ink'
+          }`}
+        >
+          {status.type === 'error' ? (
+            <AlertCircle className="w-4 h-4 text-terracotta shrink-0 mt-0.5" aria-hidden="true" />
+          ) : (
+            <CheckCircle2 className="w-4 h-4 text-sage shrink-0 mt-0.5" aria-hidden="true" />
+          )}
+          <span>{status.text}</span>
+        </div>
+      )}
+
+      {!loaded && visiblePhotos.length === 0 ? (
+        <div className="py-10 text-center text-sm text-ink/70">Loading gallery photos…</div>
+      ) : visiblePhotos.length === 0 ? (
+        <div className="py-10 text-center text-sm text-ink/70 rounded-xl border border-dashed border-border bg-canvas/50">
+          No photos are currently visible on the public Gallery page.
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-5">
+          {visiblePhotos.map((photo) => (
+            <div
+              key={`${photo.source || 'uploaded'}-${photo.id}`}
+              className="rounded-2xl border border-border bg-canvas/50 overflow-hidden flex flex-col justify-between"
+            >
+              <div>
+                <div className="w-full aspect-[4/3] bg-canvas border-b border-border p-2.5 flex items-center justify-center overflow-hidden">
+                  <img
+                    src={photo.imageUrl}
+                    alt={photo.altText || photo.title}
+                    referrerPolicy="no-referrer"
+                    onError={(e) => {
+                      const target = e.currentTarget;
+                      const fallback = `${window.location.origin}/slitting-line-factory.png`;
+                      if (target.src !== fallback) {
+                        target.src = '/slitting-line-factory.png';
+                      }
+                    }}
+                    className="w-full h-full object-contain object-center"
+                  />
+                </div>
+                <div className="px-4 py-3">
+                  <h3 className="text-sm font-semibold text-ink leading-snug break-words">
+                    {photo.title}
+                  </h3>
+                </div>
+              </div>
+
+              <div className="px-4 py-3 bg-ivory border-t border-border flex items-center justify-end">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStatus(null);
+                    setConfirmTarget(photo);
+                  }}
+                  className="px-3 py-1.5 rounded-lg border border-terracotta/70 hover:bg-terracotta/15 text-xs font-semibold text-ink transition-colors duration-150 flex items-center gap-1.5 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink"
+                >
+                  <Trash2 className="w-3.5 h-3.5 text-terracotta" aria-hidden="true" />
+                  <span>Delete from Gallery</span>
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Confirmation Dialog */}
+      {confirmTarget && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="gallery-delete-dialog-title"
+          className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-ink/70"
+          onClick={() => {
+            if (!removing) setConfirmTarget(null);
+          }}
+        >
+          <div
+            className="w-full max-w-md rounded-2xl bg-ivory border border-border-strong shadow-card-elevated p-6 text-ink"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 mb-3">
+              <h3
+                id="gallery-delete-dialog-title"
+                className="font-display font-normal text-2xl text-ink"
+              >
+                Delete from Gallery?
+              </h3>
+              <button
+                type="button"
+                disabled={removing}
+                onClick={() => setConfirmTarget(null)}
+                aria-label="Cancel removal"
+                className="p-1.5 rounded-lg text-ink hover:bg-canvas transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+
+            <p className="text-sm text-ink leading-relaxed mb-6">
+              Remove <strong className="font-semibold">“{confirmTarget.title}”</strong> from the public Gallery page? The source image file will remain available.
+            </p>
+
+            <div className="flex items-center justify-end gap-3">
+              <button
+                type="button"
+                disabled={removing}
+                onClick={() => setConfirmTarget(null)}
+                className="px-4 py-2.5 rounded-xl border border-border-strong bg-ivory hover:bg-canvas text-xs sm:text-sm font-semibold text-ink transition-colors duration-150 cursor-pointer disabled:opacity-50"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={removing}
+                onClick={confirmDelete}
+                className="px-4 py-2.5 rounded-xl bg-terracotta/20 border border-terracotta hover:bg-terracotta/30 text-xs sm:text-sm font-semibold text-ink transition-colors duration-150 flex items-center gap-1.5 cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4 text-terracotta" aria-hidden="true" />
+                <span>{removing ? 'Removing…' : 'Delete from Gallery'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

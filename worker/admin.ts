@@ -161,9 +161,90 @@ async function publishMedia(request: Request, env: AdminEnvironment) {
   }
 }
 
+async function removeGalleryMedia(request: Request, env: AdminEnvironment) {
+  const origin = env.SUPABASE_URL?.trim().replace(/\/$/, '');
+  const secret = env.SUPABASE_SECRET_KEY?.trim();
+  if (!origin || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(origin) || !secret?.startsWith('sb_secret_')) {
+    return reply(503, { ok: false, error: 'Media management is not configured.' });
+  }
+
+  let payload: { id?: unknown; source?: unknown };
+  try {
+    payload = JSON.parse(new TextDecoder().decode(await readBody(request, 1024)));
+  } catch {
+    return reply(400, { ok: false, error: 'Invalid removal request.' });
+  }
+
+  const source = typeof payload?.source === 'string' ? payload.source.trim() : '';
+  const id = typeof payload?.id === 'string' ? payload.id.trim() : '';
+
+  if (source !== 'uploaded' && source !== 'bundled') {
+    return reply(400, { ok: false, error: 'Invalid gallery photo type.' });
+  }
+
+  try {
+    if (source === 'uploaded') {
+      if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id)) {
+        return reply(400, { ok: false, error: 'Invalid gallery photo identifier.' });
+      }
+
+      const params = new URLSearchParams({
+        id: `eq.${id}`,
+        section: 'eq.gallery',
+        is_published: 'eq.true',
+        select: 'id,section',
+      });
+
+      const updateRes = await fetch(`${origin}/rest/v1/website_media?${params.toString()}`, {
+        method: 'PATCH',
+        headers: {
+          apikey: secret,
+          'Content-Type': 'application/json',
+          Prefer: 'return=representation',
+        },
+        body: JSON.stringify({ is_published: false }),
+      });
+
+      if (!updateRes.ok) {
+        return reply(502, { ok: false, error: 'Could not remove this photo from the Gallery.' });
+      }
+
+      const updatedRows = (await updateRes.json().catch(() => null)) as unknown;
+      if (!Array.isArray(updatedRows) || updatedRows.length === 0) {
+        return reply(404, { ok: false, error: 'Gallery photo was not found or was already removed.' });
+      }
+
+      return reply(200, { ok: true, id, source: 'uploaded' });
+    }
+
+    // Persistent hiding for bundled default gallery entries
+    if (!/^gal-[a-z0-9-]+$/.test(id) || id.length > 64) {
+      return reply(400, { ok: false, error: 'Invalid bundled gallery identifier.' });
+    }
+
+    const hideRes = await fetch(`${origin}/rest/v1/hidden_gallery_defaults?on_conflict=bundled_id`, {
+      method: 'POST',
+      headers: {
+        apikey: secret,
+        'Content-Type': 'application/json',
+        Prefer: 'resolution=merge-duplicates,return=representation',
+      },
+      body: JSON.stringify({ bundled_id: id }),
+    });
+
+    if (!hideRes.ok) {
+      return reply(502, { ok: false, error: 'Could not hide this bundled photo from the Gallery.' });
+    }
+
+    return reply(200, { ok: true, id, source: 'bundled' });
+  } catch {
+    return reply(502, { ok: false, error: 'Could not confirm removal. Please refresh and try again.' });
+  }
+}
+
 export async function handleAdminRequest(request: Request, url: URL, env: AdminEnvironment) {
   const action = url.pathname.slice('/api/admin/'.length);
-  if (!['login', 'logout', 'session', 'media'].includes(action)) return reply(404, { ok: false });
+  if (!['login', 'logout', 'session', 'media', 'gallery-remove'].includes(action)) return reply(404, { ok: false });
   const method = action === 'session' ? 'GET' : 'POST';
   if (request.method !== method) return reply(405, { ok: false });
   if (method === 'POST' && request.headers.get('Origin') !== url.origin) return reply(403, { ok: false });
@@ -178,6 +259,7 @@ export async function handleAdminRequest(request: Request, url: URL, env: AdminE
     if (action === 'login') return await login(request, env, key);
     if (!await verifyAdminSession(request, key)) return reply(401, { ok: false, error: 'Sign in again to continue.' });
     if (action === 'session') return reply(200, { ok: true });
+    if (action === 'gallery-remove') return await removeGalleryMedia(request, env);
     return await publishMedia(request, env);
   } catch {
     return reply(503, { ok: false, error: 'Admin service is temporarily unavailable.' });
