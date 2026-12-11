@@ -45,7 +45,8 @@ type MediaSection =
   | 'gallery'
   | 'processing_line'
   | 'equipment'
-  | 'facilities';
+  | 'facilities'
+  | 'about_hero_video';
 
 interface SupabaseMediaRow {
   id?: unknown;
@@ -71,6 +72,9 @@ interface PublicMediaItem {
   location?: string;
   speed?: string;
   uploadedAt?: string;
+  mimeType?: string;
+  sizeBytes?: number;
+  fileName?: string;
 }
 
 const VALID_MEDIA_SECTIONS = new Set<MediaSection>([
@@ -80,6 +84,7 @@ const VALID_MEDIA_SECTIONS = new Set<MediaSection>([
   'processing_line',
   'equipment',
   'facilities',
+  'about_hero_video',
 ]);
 
 const VALID_GALLERY_CATEGORIES = new Set(['processing-line', 'equipment', 'installation']);
@@ -215,12 +220,19 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
     if (!supabaseRes.ok) {
       console.error(`Supabase media query failed with status ${supabaseRes.status}`);
       return jsonResponse(
-        { ok: false, items: [], hiddenBundledGalleryIds: [], error: 'Unable to load published media right now.' },
+        {
+          ok: false,
+          items: [],
+          hiddenBundledGalleryIds: [],
+          hiddenProductGalleryIds: [],
+          error: 'Unable to load published media right now.',
+        },
         502
       );
     }
 
     const hiddenBundledGalleryIds: string[] = [];
+    const hiddenProductGalleryIds: string[] = [];
     if (hiddenBundledRes && hiddenBundledRes.ok) {
       const hiddenRows = (await hiddenBundledRes.json().catch(() => null)) as unknown;
       if (Array.isArray(hiddenRows)) {
@@ -230,9 +242,14 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
             typeof row === 'object' &&
             typeof (row as { bundled_id?: unknown }).bundled_id === 'string'
           ) {
-            const bundledId = (row as { bundled_id: string }).bundled_id.trim();
-            if (/^gal-[a-z0-9-]+$/.test(bundledId)) {
-              hiddenBundledGalleryIds.push(bundledId);
+            const hiddenId = (row as { bundled_id: string }).bundled_id.trim();
+            if (/^gal-[a-z0-9-]+$/.test(hiddenId) && hiddenId.length <= 64) {
+              hiddenBundledGalleryIds.push(hiddenId);
+            } else if (
+              /^product-(processing-line|equipment)-[a-z0-9-]+$/.test(hiddenId) &&
+              hiddenId.length <= 180
+            ) {
+              hiddenProductGalleryIds.push(hiddenId);
             }
           }
         }
@@ -242,7 +259,7 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
     const rawRows = (await supabaseRes.json().catch(() => null)) as unknown;
     if (!Array.isArray(rawRows)) {
       return jsonResponse(
-        { ok: true, items: [], hiddenBundledGalleryIds },
+        { ok: true, items: [], hiddenBundledGalleryIds, hiddenProductGalleryIds },
         200,
         { 'Cache-Control': 'no-store' }
       );
@@ -314,18 +331,36 @@ async function handleMediaGet(request: Request, env: Env): Promise<Response> {
         item.uploadedAt = row.created_at.slice(0, 10);
       }
 
+      if (typeof meta.mimeType === 'string' && meta.mimeType.trim()) {
+        item.mimeType = meta.mimeType.trim();
+      }
+
+      if (typeof meta.sizeBytes === 'number' && Number.isFinite(meta.sizeBytes) && meta.sizeBytes > 0) {
+        item.sizeBytes = meta.sizeBytes;
+      }
+
+      if (typeof meta.fileName === 'string' && meta.fileName.trim()) {
+        item.fileName = meta.fileName.trim();
+      }
+
       items.push(item);
     }
 
     return jsonResponse(
-      { ok: true, items, hiddenBundledGalleryIds },
+      { ok: true, items, hiddenBundledGalleryIds, hiddenProductGalleryIds },
       200,
       { 'Cache-Control': 'no-store' }
     );
   } catch {
     console.error('Supabase media network request failed');
     return jsonResponse(
-      { ok: false, items: [], hiddenBundledGalleryIds: [], error: 'Unable to reach the published media service.' },
+      {
+        ok: false,
+        items: [],
+        hiddenBundledGalleryIds: [],
+        hiddenProductGalleryIds: [],
+        error: 'Unable to reach the published media service.',
+      },
       502
     );
   }

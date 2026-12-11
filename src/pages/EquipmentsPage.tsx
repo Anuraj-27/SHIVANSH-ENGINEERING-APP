@@ -3,38 +3,8 @@ import { Cog, ArrowRight, X } from 'lucide-react';
 import { useRouter } from '../router/Router';
 import { usePublishedMedia, getPublishedEquipmentImage } from '../services/publishedMedia';
 
-export const EQUIPMENTS_LIST = [
-  'Sink Roll Scraper',
-  'Stitcher Unit',
-  'Air Knife Box',
-  'Mill Mandrel Drum',
-  'Molten Metal Pump',
-  'Edge Trimmer Unit',
-  'Uncoiler Mandrels Drum',
-  'Recoiler Mandrel Drum',
-  'Steering Unit',
-  'Stabilizer Roll Scraper Unit',
-  'Hole Punch Machine',
-  'Hot Air Dryer',
-  'Coil Car',
-  'Hot Bridle Roll',
-  'Logo Marker',
-  'Brushing Units',
-  'Belt Wrapper Unit',
-  'Bridle Roll Unit',
-  'Slitter Head',
-  'Shearing Machine',
-  'Scrap Baller',
-  'Turn Style',
-  'Obb Support',
-  'Squeeze Roll',
-  'Vertical Accumulator',
-  'Coil Transfer Car',
-  'Leveller Unit',
-  'Hydraulics Power Packs',
-  'Coil Handling Equipment’s',
-  'Floor Coil Car',
-];
+import { EQUIPMENTS_LIST } from '../data/equipmentsData';
+export { EQUIPMENTS_LIST };
 
 interface EquipmentLightboxItem {
   name: string;

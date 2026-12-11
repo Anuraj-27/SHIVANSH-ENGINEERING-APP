@@ -48,12 +48,14 @@ export const RouterProvider: React.FC<{ children: React.ReactNode }> = ({ childr
   );
 };
 
-export const Link: React.FC<{
-  href: RoutePath;
-  children: React.ReactNode;
-  className?: string;
-  onClick?: () => void;
-}> = ({ href, children, className = '', onClick }) => {
+export const Link: React.FC<
+  Omit<React.AnchorHTMLAttributes<HTMLAnchorElement>, 'href' | 'onClick'> & {
+    href: RoutePath;
+    children: React.ReactNode;
+    className?: string;
+    onClick?: () => void;
+  }
+> = ({ href, children, className = '', onClick, ...rest }) => {
   const { navigate } = useRouter();
 
   const handleClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
@@ -63,7 +65,7 @@ export const Link: React.FC<{
   };
 
   return (
-    <a href={href} onClick={handleClick} className={className}>
+    <a href={href} onClick={handleClick} className={className} {...rest}>
       {children}
     </a>
   );

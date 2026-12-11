@@ -3,14 +3,34 @@ import { X, Eye } from 'lucide-react';
 import {
   usePublishedMedia,
   getVisibleGalleryPhotos,
-  PublishedGalleryPhoto,
+  type GalleryFilterCategory,
+  type PublishedGalleryPhoto,
 } from '../services/publishedMedia';
 
-export const GalleryPage: React.FC = () => {
-  const { items: publishedMedia, hiddenBundledGalleryIds } = usePublishedMedia();
-  const galleryItems = getVisibleGalleryPhotos(publishedMedia, hiddenBundledGalleryIds);
+type GalleryFilter = 'all' | GalleryFilterCategory;
 
+const GALLERY_FILTERS: { key: GalleryFilter; label: string }[] = [
+  { key: 'all', label: 'All' },
+  { key: 'processing-line', label: 'Processing Lines' },
+  { key: 'equipment', label: 'Equipments' },
+];
+
+export const GalleryPage: React.FC = () => {
+  const { items: publishedMedia, hiddenBundledGalleryIds, hiddenProductGalleryIds } =
+    usePublishedMedia();
+  const galleryItems = getVisibleGalleryPhotos(
+    publishedMedia,
+    hiddenBundledGalleryIds,
+    hiddenProductGalleryIds
+  );
+
+  const [activeFilter, setActiveFilter] = useState<GalleryFilter>('all');
   const [selectedPhoto, setSelectedPhoto] = useState<PublishedGalleryPhoto | null>(null);
+
+  const filteredItems =
+    activeFilter === 'all'
+      ? galleryItems
+      : galleryItems.filter((item) => item.categories.includes(activeFilter));
 
   useEffect(() => {
     if (!selectedPhoto) return;
@@ -30,10 +50,36 @@ export const GalleryPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 relative z-10">
         <h1 className="sr-only">Gallery</h1>
 
+        {/* Category Filters */}
+        <div
+          role="group"
+          aria-label="Filter gallery photos"
+          className="flex flex-wrap items-center justify-center gap-2.5 mb-8"
+        >
+          {GALLERY_FILTERS.map((filter) => {
+            const isActive = activeFilter === filter.key;
+            return (
+              <button
+                key={filter.key}
+                type="button"
+                aria-pressed={isActive}
+                onClick={() => setActiveFilter(filter.key)}
+                className={`px-4 py-2 rounded-xl border text-xs sm:text-sm font-semibold transition-colors duration-150 cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink ${
+                  isActive
+                    ? 'bg-ink text-ivory border-ink shadow-soft-diffused'
+                    : 'bg-ivory text-ink border-border hover:border-sage'
+                }`}
+              >
+                {filter.label}
+              </button>
+            );
+          })}
+        </div>
+
         {/* Gallery Grid */}
-        {galleryItems.length > 0 ? (
+        {filteredItems.length > 0 ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {galleryItems.map((item) => (
+            {filteredItems.map((item) => (
               <button
                 key={item.id}
                 type="button"
@@ -44,6 +90,7 @@ export const GalleryPage: React.FC = () => {
                   <img
                     src={item.imageUrl}
                     alt={item.altText || item.title}
+                    referrerPolicy="no-referrer"
                     onError={(e) => {
                       const target = e.currentTarget;
                       const fallback = `${window.location.origin}/slitting-line-factory.png`;
@@ -71,7 +118,7 @@ export const GalleryPage: React.FC = () => {
           </div>
         ) : (
           <div className="py-20 text-center text-sm text-ink/70">
-            No gallery photos available right now.
+            No gallery photos available for this category right now.
           </div>
         )}
       </div>
@@ -108,6 +155,7 @@ export const GalleryPage: React.FC = () => {
                 <img
                   src={selectedPhoto.imageUrl}
                   alt={selectedPhoto.altText || selectedPhoto.title}
+                  referrerPolicy="no-referrer"
                   onError={(e) => {
                     const target = e.currentTarget;
                     const fallback = `${window.location.origin}/slitting-line-factory.png`;

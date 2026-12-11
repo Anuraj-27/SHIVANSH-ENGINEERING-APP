@@ -85,22 +85,29 @@ export const Navbar: React.FC = () => {
           <Link
             href="/"
             onClick={closeAllMenus}
-            className="flex items-center gap-2 sm:gap-3 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg shrink"
+            aria-label="Shivansh Engineering — Home"
+            className="flex items-center gap-1.5 min-[360px]:gap-2 sm:gap-2.5 md:gap-2 lg:gap-3 xl:gap-3.5 min-w-0 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ink rounded-lg shrink"
           >
             <img
               src="/assets/aistudio/image_2ce8df1a.png"
               alt=""
               aria-hidden="true"
-              className="h-8 sm:h-10 lg:h-11 w-auto object-contain mix-blend-multiply shrink-0"
+              width={259}
+              height={148}
+              className="h-7 min-[360px]:h-8 sm:h-9 md:h-8 lg:h-11 xl:h-12 w-auto object-contain mix-blend-multiply shrink-0"
             />
-            <span className="font-display font-normal text-[#B21E25] text-[20px] sm:text-[24px] lg:text-[28px] leading-tight tracking-normal md:whitespace-nowrap">
-              <span className="whitespace-nowrap">Shivansh</span>{' '}
-              <span className="whitespace-nowrap">Engineering</span>
-            </span>
+            <img
+              src="/shivansh-wordmark.png?v=2"
+              alt=""
+              aria-hidden="true"
+              width={1166}
+              height={109}
+              className="w-[175px] min-[360px]:w-[215px] sm:w-[270px] md:w-[190px] lg:w-[300px] xl:w-[345px] max-w-full h-auto object-contain shrink select-none"
+            />
           </Link>
 
           {/* Right / Center Alignment (Navigation Menu) */}
-          <nav className="hidden md:flex items-center gap-6 lg:gap-8 shrink-0" aria-label="Main navigation">
+          <nav className="hidden md:flex items-center md:gap-4 lg:gap-6 xl:gap-8 shrink-0" aria-label="Main navigation">
             {/* About us */}
             <Link
               href="/about"

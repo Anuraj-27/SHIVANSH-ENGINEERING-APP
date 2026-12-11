@@ -6,6 +6,7 @@ import {
   AlertCircle,
 } from 'lucide-react';
 import { AdminMediaPublisher } from '../components/AdminMediaPublisher';
+import { AdminAboutVideoManager } from '../components/AdminAboutVideoManager';
 import { AdminGalleryManager } from '../components/AdminGalleryManager';
 import { useRouter } from '../router/Router';
 
@@ -185,6 +186,13 @@ export const AdminPage: React.FC = () => {
             {authError}
           </p>
         )}
+
+        <AdminAboutVideoManager
+          onSessionExpired={() => {
+            setIsAuthenticated(false);
+            setAuthError('Your session expired. Sign in again to manage the About Us hero video.');
+          }}
+        />
 
         <AdminMediaPublisher
           onSessionExpired={() => {
